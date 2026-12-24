@@ -29,6 +29,9 @@ pub enum Verdict {
     Place(i32, i32),
 }
 
+/// A mouse that has sent nothing for this long is resting; the timer may move the pointer.
+const SILENCE_MS: u64 = 24;
+
 /// A press holds the pointer where it stands.
 #[derive(Clone, Copy)]
 struct Hold {
@@ -56,6 +59,8 @@ pub struct Calm {
     clock: u64,
     /// Ticks since the hand last moved.
     quiet: u32,
+    /// Time of the last movement.
+    moved: u64,
 }
 
 fn point(p: [i32; 2]) -> Point {
@@ -81,6 +86,7 @@ impl Calm {
             hold: None,
             clock: now,
             quiet: u32::MAX,
+            moved: 0,
         }
     }
 
@@ -117,6 +123,19 @@ impl Calm {
         self.quiet = u32::MAX;
     }
 
+    /// The system put the pointer somewhere else than asked (a gap between two screens): go on from there, keeping
+    /// what is known of the hand.
+    pub fn corrected(&mut self, pointer: (i32, i32)) {
+        let by = sub(point([pointer.0, pointer.1]), point(self.placed));
+        self.motion.shift(by);
+        self.hand = add(self.hand, by);
+        self.placed = [pointer.0, pointer.1];
+        if let Some(hold) = &mut self.hold {
+            hold.at = self.placed;
+            hold.centre = add(hold.centre, by);
+        }
+    }
+
     /// Where we believe the pointer to be.
     pub fn pointer(&self) -> (i32, i32) {
         (self.placed[0], self.placed[1])
@@ -144,6 +163,7 @@ impl Calm {
                 let hand = add(self.hand, sub(wanted, point(self.placed)));
                 self.advance(now, self.bounds.clamp(hand));
                 self.quiet = 0;
+                self.moved = now;
                 if self.settings.level == 0 && self.hold.is_none() {
                     // Only the clicks are cared for: the mouse moves as it always does.
                     self.hand = self.bounds.clamp(wanted);
@@ -159,7 +179,9 @@ impl Calm {
                 }
                 let before = self.placed;
                 self.advance(now, self.hand);
-                if self.settings.level == 0 {
+                // While the mouse is sending, only its own events move the pointer. A step is measured from where the
+                // pointer is, so a move of ours between the mouse's event and our hearing of it would be lost.
+                if self.settings.level == 0 || now.saturating_sub(self.moved) < SILENCE_MS {
                     return Verdict::Pass;
                 }
                 self.show();

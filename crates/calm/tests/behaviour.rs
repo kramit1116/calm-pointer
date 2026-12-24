@@ -295,3 +295,15 @@ fn odd_settings_do_no_harm() {
         assert!(apart(d.calm.pointer(), (900, 500)) < 80.0, "{settings:?}: {:?}", d.calm.pointer());
     }
 }
+
+#[test]
+fn the_timer_does_not_move_the_pointer_under_a_mouse_that_is_sending() {
+    // A step is measured by the system from where the pointer is. A move by the timer while that step is on its way to
+    // us would be taken off it.
+    let mut d = Desk::new(Settings::default());
+    for i in 1..=100 {
+        d.hand(500.0 + f64::from(i) * 8.0, 500.0);
+        assert_eq!(d.calm.event(Input::Tick, d.now + 7), Verdict::Pass);
+    }
+    assert!(matches!(d.calm.event(Input::Tick, d.now + 40), Verdict::Place(..)));
+}

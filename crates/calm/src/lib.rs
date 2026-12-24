@@ -5,12 +5,14 @@
 #![forbid(unsafe_code)]
 
 mod clicks;
+mod config;
 mod measure;
 mod motion;
 mod pointer;
 mod settings;
 
 pub use clicks::Button;
+pub use config::{Config, Language};
 pub use measure::{Shake, measure};
 pub use pointer::{Calm, Input, Verdict};
 pub use settings::{Bounds, Settings, TICK_MS, Tuning};
