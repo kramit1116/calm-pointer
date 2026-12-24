@@ -4,6 +4,7 @@
 //! about any operating system, allocates, or reads a clock: time is given in milliseconds by the caller.
 #![forbid(unsafe_code)]
 
+mod chime;
 mod clicks;
 mod config;
 mod measure;
@@ -12,6 +13,7 @@ mod pointer;
 mod settings;
 pub mod setup;
 
+pub use chime::chime;
 pub use clicks::Button;
 pub use config::{Config, Language};
 pub use measure::{Shake, measure};
