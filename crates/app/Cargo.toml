@@ -1,0 +1,26 @@
+[package]
+name = "calm-pointer"
+description = "Makes the mouse calm for shaking hands."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+# For the checks only: lets movements sent by a program be calmed, and writes timings. Never in a released build.
+test-hooks = []
+
+[dependencies]
+calm = { path = "../calm" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
