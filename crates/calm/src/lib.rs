@@ -10,6 +10,7 @@ mod measure;
 mod motion;
 mod pointer;
 mod settings;
+pub mod setup;
 
 pub use clicks::Button;
 pub use config::{Config, Language};
