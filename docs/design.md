@@ -87,6 +87,8 @@ Whoever cannot follow the dot, or cannot see it, uses the slider alone: it is an
 
 **The main window**: on or off, in words and as a big button; the slider; "Follow the dot again"; "Ignore accidental second clicks"; "Start with Windows"; language. That is all. Starting the program again opens this window, because **the icon in the tray is just the kind of small target this person cannot hit**. The tray is an extra.
 
+**As built.** The main window also has "Sounds for on and off" and "Close the program" (the tray is too small a target to be the only way out). On a screen too small for the window, it is drawn smaller. Milestone 5, the pull towards buttons, was not built: it was the first thing to cut, and nothing has yet shown that the rest wants it.
+
 ## Look and sound
 
 Paper `#f6f2ea`, ink `#1d2433`, one indigo `#2b3f8c` for the calmed thread, the dot, the slider and focus, grey `#6c6f78` for the shaken thread. The picture of the whole thing, icon included, is **a tangled line that becomes a straight one**. No hands, no medical blue cross, no brain.
