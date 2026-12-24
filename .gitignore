@@ -1,2 +1,5 @@
 target/
 *.exe
+wine-errors.txt
+wine-report.txt
+__pycache__/

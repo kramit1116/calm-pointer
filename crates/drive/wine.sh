@@ -13,7 +13,7 @@ xvfb-run -a -s "-screen 0 1024x768x24" sh -c '
   run wineboot -i >/dev/null 2>&1
   run explorer /desktop=calm,1024x768 >/dev/null 2>&1 &
   sleep 4
-  run "$1/drive.exe" "$1/calm-pointer.exe" --out wine-report.txt 2>wine-errors.txt
+  run "$1/drive.exe" "$1/calm-pointer.exe" --out "${TMPDIR:-/tmp}/calm-wine-report.txt" 2>"${TMPDIR:-/tmp}/calm-wine-errors.txt"
   status=$?
   env -i HOME="$HOME" WINEPREFIX="$WINEPREFIX" /usr/lib/wine/wineserver -k
   exit $status

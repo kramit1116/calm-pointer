@@ -1,0 +1,17 @@
+GitHub windows-latest, run 51549554081, commit 12a5609, 2026-12-24. Made by: drive calm-pointer-test.exe --minutes 10
+PASS the released build leaves a program's movements alone: hand swings 16 px, pointer within 16 px
+PASS set up by keyboard alone; the dot finds a 5 Hz, 9 px shake: set up true, beat 200 ms, size 7.7 px, slider 6
+PASS plain mouse: (400, 350) to (440, 370)
+PASS calmed: hand swings 16 px, pointer within 0 px
+PASS a long movement arrives: sent 300 px, went 299
+PASS a click arrives where the pointer stands: (1, 1, (740, 370)), pointer (740, 370)
+PASS a second press after 20 ms is ignored: (1, 1) presses and releases
+PASS the key switches off: hand swings 16 px, pointer within 16 px
+PASS the key switches on: hand swings 16 px, pointer within 0 px
+PASS a hook taken away is put back: hand swings 16 px, pointer within 0 px
+PASS processor while the mouse lies still: 0ns in 10 s
+PASS processor while moving: 93.75ms in 10 s
+PASS calmed after 10 minutes: hand swings 16 px, pointer within 0 px
+PASS time in the hook: 60596 of 60597 calls under 0.2 ms, longest 399 µs
+PASS killed: the next movement is whole: sent (40, 20), went (40, 20)
+PASS killed: the button is released: (1, 1) presses and releases

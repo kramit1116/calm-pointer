@@ -33,7 +33,7 @@ const DROP_HOOK: u32 = WM_APP + 22;
 const TRAY: u32 = WM_APP + 23;
 const TOGGLE: i32 = 1;
 /// The icon's number among the program's resources (see build.rs).
-const ICON: *const u16 = 1 as *const u16;
+const ICON: *const u16 = std::ptr::without_provenance(1);
 
 pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
@@ -77,7 +77,10 @@ impl App {
 
     pub fn set_on(&mut self, on: bool) {
         self.on = on;
-        self.hook.post(hook::SET_ON, usize::from(on));
+        // While the dot is followed the hand itself is measured: the choice takes effect afterwards.
+        if self.ui.screen != screens::Screen::Follow {
+            self.hook.post(hook::SET_ON, usize::from(on));
+        }
     }
 }
 
@@ -347,7 +350,7 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, w: WPARAM, l: 
                 0
             }
             WM_DPICHANGED => {
-                screens::rebuild();
+                screens::rescale(window);
                 0
             }
             WM_QUERYENDSESSION => 1,

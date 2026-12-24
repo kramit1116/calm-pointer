@@ -84,6 +84,7 @@ pub struct Ui {
     fonts: Vec<HFONT>,
     pub scale: f64,
     recorder: Option<Recorder>,
+    key_first: bool,
     pub result: Studied,
     /// For pictures: where the dot is when no one follows it.
     pub still_clock: u64,
@@ -105,9 +106,37 @@ fn scale_of(window: HWND) -> f64 {
     if dpi == 0 { 1.0 } else { f64::from(dpi) / 96.0 }
 }
 
-pub fn start(window: HWND, set_up: bool, has_key: bool) {
-    with(|a| a.ui.scale = scale_of(window));
+/// The screen's scaling, less if the window would not fit: a small laptop set to large text is common among the
+/// people this is for. At the smallest it can come to, buttons are still 40 pixels and more.
+fn fitting(window: HWND) -> f64 {
+    let wanted = scale_of(window);
+    let work = work_area();
+    let room = f64::from(work.bottom - work.top) / f64::from(HEIGHT + 48);
+    let across = f64::from(work.right - work.left) / f64::from(WIDTH + 16);
+    wanted.min(room.min(across).max(0.85))
+}
+
+/// The screen less the taskbar.
+fn work_area() -> RECT {
+    let mut r = RECT { left: 0, top: 0, right: 1024, bottom: 728 };
+    // SAFETY: writes one RECT.
+    unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, (&raw mut r).cast(), 0) };
+    r
+}
+
+/// The scaling has changed.
+pub fn rescale(window: HWND) {
+    let scale = fitting(window);
+    with(|a| a.ui.scale = scale);
     size(window);
+    rebuild();
+}
+
+pub fn start(window: HWND, set_up: bool, has_key: bool) {
+    let scale = fitting(window);
+    with(|a| a.ui.scale = scale);
+    size(window);
+    with(|a| a.ui.key_first = !has_key && !a.config.set_up);
     go(if !has_key {
         Screen::Key
     } else if set_up {
@@ -125,7 +154,12 @@ fn size(window: HWND) {
     // SAFETY: sizes our own window.
     unsafe {
         AdjustWindowRectExForDpi(&mut r, style, 0, 0, (96.0 * scale) as u32);
-        SetWindowPos(window, null_mut(), 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
+        let (w, h) = (r.right - r.left, r.bottom - r.top);
+        // In the middle, wholly on the screen.
+        let work = work_area();
+        let x = work.left + ((work.right - work.left - w) / 2).max(0);
+        let y = work.top + ((work.bottom - work.top - h) / 2).max(0);
+        SetWindowPos(window, null_mut(), x, y, w, h, SWP_NOZORDER);
     }
 }
 
@@ -424,6 +458,11 @@ pub fn enter(focus: HWND) {
     });
 }
 
+/// Whether the key was asked for before anything else. Answers once.
+fn with_ui_key_first() -> bool {
+    with(|a| std::mem::take(&mut a.ui.key_first)) == Some(true)
+}
+
 fn apply(a: &mut App) {
     a.hook.set_settings(a.config.filter());
     a.save();
@@ -497,6 +536,11 @@ pub fn clicked(id: i32) {
             }
         }
         DONE => {
+            // Asked for a key first, because another program had ours: setting up is still to come.
+            if with_ui_key_first() {
+                go(Screen::Intro);
+                return;
+            }
             with(|a| {
                 a.config.set_up = true;
                 a.save();
