@@ -1,0 +1,41 @@
+name: ci
+on:
+  push:
+    branches: [main, claude/ci]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Lint and test
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test --release --locked
+          cargo test --release --locked -p calm-pointer
+      - name: Build for the checks
+        run: |
+          cargo build --release --locked -p calm-pointer --features test-hooks
+          copy target\release\calm-pointer.exe calm-pointer-test.exe
+          cargo build --release --locked -p calm-pointer -p drive
+        shell: cmd
+      - name: The released build ignores movements made by programs
+        run: target\release\drive.exe target\release\calm-pointer.exe --shipped --out windows-shipped.txt
+        shell: cmd
+      - name: The hook on real Windows
+        run: target\release\drive.exe calm-pointer-test.exe --minutes 10 --out windows.txt
+        shell: cmd
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-checks
+          path: windows*.txt
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: calm-pointer
+          path: target/release/calm-pointer.exe
+          retention-days: 14
