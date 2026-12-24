@@ -23,6 +23,8 @@ jobs:
           copy target\release\calm-pointer.exe calm-pointer-test.exe
           cargo build --release --locked -p calm-pointer -p drive
         shell: cmd
+      - name: The released file reaches no network, asks no rights, is small
+        run: python scripts/check_exe.py target\release\calm-pointer.exe
       - name: The released build ignores movements made by programs
         run: target\release\drive.exe target\release\calm-pointer.exe --shipped --out windows-shipped.txt
         shell: cmd
