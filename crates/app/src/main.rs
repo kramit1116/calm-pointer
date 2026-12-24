@@ -2,9 +2,22 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod follow;
+#[cfg(windows)]
 mod hook;
 #[cfg(windows)]
+mod look;
+#[cfg(windows)]
+mod screens;
+#[cfg(all(windows, feature = "test-hooks"))]
+mod shots;
+#[cfg(windows)]
+mod startup;
+#[cfg(windows)]
 mod store;
+// Also built elsewhere, so that its tests run anywhere.
+#[cfg_attr(not(windows), allow(dead_code))]
+mod strings;
 #[cfg(windows)]
 mod win;
 

@@ -12,7 +12,6 @@ pub fn load() -> Config {
 }
 
 /// Written beside and then renamed, so that a stop in the middle leaves the old file whole.
-#[expect(dead_code, reason = "the window that changes settings is the next milestone")]
 pub fn save(config: &Config) -> io::Result<()> {
     let path = path().ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "APPDATA is not set"))?;
     if let Some(dir) = path.parent() {

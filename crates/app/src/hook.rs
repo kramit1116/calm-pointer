@@ -69,7 +69,6 @@ impl Hook {
         unsafe { PostThreadMessageW(self.thread, message, value, 0) };
     }
 
-    #[expect(dead_code, reason = "the window that changes settings is the next milestone")]
     /// Hands over new settings. The box is taken back by the hook thread.
     pub fn set_settings(&self, settings: Settings) {
         let boxed = Box::into_raw(Box::new(settings));
