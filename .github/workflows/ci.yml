@@ -11,6 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Lint and test
+        # bash stops at the first command that fails; PowerShell would report only the last one.
+        shell: bash
         run: |
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --all-features --locked -- -D warnings

@@ -5,7 +5,7 @@ Calm Pointer sits between the mouse and the pointer. You move to a button, and t
 
 ![Two screens: the hand's shaking path in grey with the calmed pointer's smooth path over it, and the main window](docs/screens.png)
 
-*The program running under Wine. The grey path is made by a model of a shaking hand, not a person.*
+*The program on a Windows test machine. The grey path is made by a model of a shaking hand, not a person.*
 
 It does not treat anything. **No person with tremor has tried it yet.**
 

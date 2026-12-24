@@ -11,7 +11,10 @@ $env:APPDATA = "$work\data"
 $failed = $false
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+Add-Type -AssemblyName UIAutomationClient, UIAutomationClientsideProviders, UIAutomationTypes, System.Drawing
+# A script is not a program that .NET loads these for by itself. Without them every Windows control is a "pane".
+[System.Windows.Automation.ClientSettings]::RegisterClientSideProviders(
+  [UIAutomationClientsideProviders.UIAutomationClientSideProviders]::ClientSideProviderDescriptionTable)
 Set-Content "$work\data\calm-pointer\settings.txt" "set_up = true"
 $env:CALM_SCALE = "1.0"
 $p = Start-Process $Exe -PassThru
@@ -27,7 +30,7 @@ else {
     $c = $e.Current
     $kind = $c.ControlType.ProgrammaticName -replace "ControlType.", ""
     $r = $c.BoundingRectangle
-    Write-Host ("UIA {0,-12} {1,4} x {2,-4} {3}" -f $kind, $r.Width, $r.Height, $c.Name)
+    Write-Host ("UIA {0,-12} id {1,-4} {2,4} x {3,-4} {4}" -f $kind, $c.AutomationId, $r.Width, $r.Height, $c.Name)
     if ($kind -in "Button", "CheckBox", "RadioButton", "Slider" -and $c.AutomationId -match "^1\d\d$") {
       $judged++
       if ([string]::IsNullOrWhiteSpace($c.Name)) { Write-Host "FAIL Narrator: a $kind has no name"; $failed = $true }

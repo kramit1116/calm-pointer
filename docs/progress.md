@@ -1,10 +1,12 @@
 # Progress
 
 - Done: milestone 1; milestone 2 confirmed on real Windows (run 51549554081, `results/windows.txt`); milestones 3 and 4 work under Wine.
-- Next, on or after 2026-12-25 00:00 UTC (no more CI pushes on 2026-12-24): `git push origin claude/build:claude/ci`, then read the log. Expect:
-  lint and the hook checks green; "Narrator" says all controls have a name and are 48 px or more (the first try saw them all as panes: now run with
-  Windows PowerShell); `SHOT name base64` lines: decode, look at each (thumb of the slider, Hindi in Nirmala UI, 200%), replace `docs/screens.png`
-  with a real Windows picture and drop "under Wine" from the README. Then done -> review.
+- Run 51624046789 (2026-12-24, `429d816`): hook checks and released-file checks green, pictures good (now in
+  `docs/screens.png`). Failed only on the Narrator check: every control came back as a "pane" because the script had not
+  registered .NET's client-side providers (fixed, not yet run). Its lint step also passed though clippy had failed
+  (PowerShell kept only the last exit code): the step now runs in bash, and the clippy finding is fixed.
+- Next, on or after 2026-12-25 00:00 UTC: `git push origin claude/build:claude/ci`; expect green with "PASS Narrator".
+  If controls are still panes, the `UIA` lines now print each id: decide from them. Then done -> review.
 - Not yet checked: high contrast, the tray menu, the window on a small screen at large scaling (arithmetic only).
 - Never tried by a person.
 - To run Windows programs in the session: `rustup target add x86_64-pc-windows-gnu; apt-get update; apt-get install -y gcc-mingw-w64-x86-64 wine64 wine xvfb`,

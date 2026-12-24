@@ -51,7 +51,7 @@ mod tests {
     use super::*;
 
     fn samples(wav: &[u8]) -> Vec<f64> {
-        wav[44..].chunks_exact(2).map(|b| f64::from(i16::from_le_bytes([b[0], b[1]])) / 32_768.0).collect()
+        wav[44..].as_chunks::<2>().0.iter().map(|b| f64::from(i16::from_le_bytes(*b)) / 32_768.0).collect()
     }
 
     /// Times a second the wave crosses upwards, between two moments.
