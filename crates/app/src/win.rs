@@ -5,12 +5,14 @@ use crate::{hook, screens, store};
 use calm::{Config, Language};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
+use std::sync::OnceLock;
 use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows_sys::Win32::Globalization::GetUserDefaultUILanguage;
 use windows_sys::Win32::Graphics::Gdi::{
     BeginPaint, CreateSolidBrush, DeleteObject, EndPaint, HBRUSH, HDC, InvalidateRect, PAINTSTRUCT, SetBkColor,
     SetTextColor,
 };
+use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::Controls::{
@@ -30,6 +32,8 @@ const SHOW: u32 = WM_APP + 21;
 const DROP_HOOK: u32 = WM_APP + 22;
 const TRAY: u32 = WM_APP + 23;
 const TOGGLE: i32 = 1;
+/// The icon's number among the program's resources (see build.rs).
+const ICON: *const u16 = 1 as *const u16;
 
 pub fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain([0]).collect()
@@ -77,9 +81,23 @@ impl App {
     }
 }
 
+/// Two soft notes, rising for on and falling for off. They are made once and kept: Windows plays from our memory.
+fn sound(on: bool) {
+    static NOTES: OnceLock<[Vec<u8>; 2]> = OnceLock::new();
+    let wav = &NOTES.get_or_init(|| [calm::chime(false), calm::chime(true)])[usize::from(on)];
+    // SAFETY: the buffer lives as long as the program, as playing it in the background needs.
+    unsafe { PlaySoundW(wav.as_ptr().cast(), null_mut(), SND_MEMORY | SND_ASYNC | SND_NODEFAULT) };
+}
+
 /// Switches calming from the key, the tray or the button.
 pub fn toggle() {
-    with(|a| a.set_on(!a.on));
+    let heard = with(|a| {
+        a.set_on(!a.on);
+        a.config.sounds.then_some(a.on)
+    });
+    if let Some(Some(on)) = heard {
+        sound(on);
+    }
     tray(NIM_MODIFY);
     screens::refresh_state();
 }
@@ -110,7 +128,7 @@ fn tray(what: u32) {
         data.uID = 1;
         data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
         data.uCallbackMessage = TRAY;
-        data.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
+        data.hIcon = LoadIconW(GetModuleHandleW(null()), ICON);
         for (to, from) in data.szTip.iter_mut().zip(tip.encode_utf16().take(127)) {
             *to = from;
         }
@@ -184,7 +202,7 @@ pub fn run() {
         wc.hInstance = instance;
         wc.lpszClassName = class.as_ptr();
         wc.hCursor = LoadCursorW(null_mut(), IDC_ARROW);
-        wc.hIcon = LoadIconW(null_mut(), IDI_APPLICATION);
+        wc.hIcon = LoadIconW(instance, ICON);
         RegisterClassW(&wc);
         let window = CreateWindowExW(
             0,

@@ -47,6 +47,7 @@ const ENGLISH: i32 = 105;
 const HINDI: i32 = 106;
 const CHANGE_KEY: i32 = 107;
 const QUIT: i32 = 108;
+const SOUNDS: i32 = 109;
 const START: i32 = 200;
 const SKIP: i32 = 201;
 const NEXT: i32 = 202;
@@ -303,7 +304,8 @@ pub fn rebuild() {
             b.slider(186, config.settings.level);
             b.button(AGAIN, w.follow_again, (24, 300, 340, 48));
             b.tick_box(SECOND, w.ignore_second, (24, 360, 592, 48), config.ignore_second);
-            b.tick_box(STARTUP, w.start_with_windows, (24, 410, 592, 48), startup::is_on());
+            b.tick_box(STARTUP, w.start_with_windows, (24, 410, 290, 48), startup::is_on());
+            b.tick_box(SOUNDS, w.sounds, (326, 410, 290, 48), config.sounds);
             b.text(0, w.language, (24, 476, 150, 28), body);
             for (id, name, is, x) in
                 [(ENGLISH, "English", Language::English, 180), (HINDI, "हिन्दी", Language::Hindi, 330)]
@@ -452,6 +454,13 @@ pub fn clicked(id: i32) {
             });
         }
         STARTUP => startup::set(checked()),
+        SOUNDS => {
+            let on = checked();
+            with(|a| {
+                a.config.sounds = on;
+                a.save();
+            });
+        }
         ENGLISH | HINDI => {
             with(|a| {
                 a.config.language = Some(if id == HINDI { Language::Hindi } else { Language::English });
