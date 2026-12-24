@@ -1,0 +1,32 @@
+# What only a person can judge
+
+Nothing here has been tried by a person with tremor, or by anyone using it as their own mouse. All numbers come from a model of a hand.
+
+## Someone whose hand shakes (the one that matters)
+
+Start `calm-pointer.exe`, follow the dot, press the three buttons, then use the computer as usual for ten minutes.
+
+1. When you wanted the pointer to stop, did it stop?
+2. Did it ever feel stuck, or late, or go somewhere you did not take it?
+3. After a while, did you forget it was there?
+4. Did following the dot feel like a test?
+5. Did any word on the screen make you feel ill or small?
+6. Is the slider's knob easy to take hold of?
+
+## Anyone with Windows
+
+1. Press Pause (or your key). Does the mouse feel completely ordinary at once?
+2. With Narrator on (Ctrl+Win+Enter), go through setup with the keyboard only. Does it make sense by ear?
+3. Switch Windows to high contrast. Can you read every screen and see the dot and both threads?
+4. Click the tray icon, then right-click it. Do the window and the menu open?
+5. Open Task Manager (it runs as administrator). Over its window the calm cannot work: is the change back and forth tolerable?
+6. Tick "Start with Windows", restart, and see that it is there.
+
+## Hindi, to be checked by the owner
+
+The words are in `crates/app/src/strings.rs`. Least sure:
+
+- "शांति चालू है।" / "कितनी शांति": "शांति" for the calm. It may sound like peace of mind rather than a steady pointer; "स्थिरता" is the other choice.
+- "कुंजी" for a key of the keyboard; many people simply say "बटन".
+- "बिंदु के पीछे चलें" for "follow the dot".
+- "धूसर रेखा" for "grey line"; "सलेटी" may be plainer.
