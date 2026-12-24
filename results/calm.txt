@@ -1,0 +1,127 @@
+A model of a shaking hand, not a person. Made by: cargo run --release -p sim
+left: shaking of the pointer at rest, as a share of the hand's. still: share of the time the pixel did not move
+for half a second or more. late: delay in a 500 px sweep. Then, for a 46 px and a 20 px button, 300 tries each:
+median and slowest tenth of the time to press it, share of presses that missed, tries never successful in 30 s.
+
+== Against other ways. Ours as setup leaves it (beat and size measured by the dot, slider at 6)
+hand         way                   left still   late | 46 px button             | 20 px button
+no tremor    nothing                 0%  100%    0ms |  1.56  1.70 s   1%   0 |  1.78  1.94 s   3%   0
+no tremor    nothing + hold          0%  100%    0ms |  1.55  1.70 s   0%   0 |  1.77  1.92 s   0%   0
+no tremor    mean 100 ms             0%  100%   48ms |  1.57  1.70 s   0%   0 |  1.77  1.95 s   2%   0
+no tremor    1 euro + hold           0%  100%   40ms |  1.57  2.14 s   0%   0 |  2.16  2.50 s   7%   0
+no tremor    ours                    0%  100%   24ms |  1.57  2.14 s   2%   0 |  1.89  2.44 s   1%   0
+4 Hz 3 px    nothing               100%    0%    1ms |  1.56  1.70 s   1%   0 |  1.77  1.94 s   3%   0
+4 Hz 3 px    nothing + hold        100%    0%    1ms |  1.55  1.70 s   0%   0 |  1.77  1.92 s   0%   0
+4 Hz 3 px    mean 100 ms            73%    0%   48ms |  1.57  1.70 s   0%   0 |  1.78  1.97 s   2%   0
+4 Hz 3 px    1 euro + hold          23%   28%   40ms |  1.57  2.13 s   1%   0 |  2.20  2.51 s   7%   0
+4 Hz 3 px    ours                    0%  100%   32ms |  1.57  2.14 s   0%   0 |  2.23  2.45 s   2%   0
+4 Hz 8 px    nothing               100%    0%    3ms |  1.57  1.70 s   2%   0 |  2.22  4.27 s  32%   0
+4 Hz 8 px    nothing + hold        100%    0%    3ms |  1.56  1.70 s   0%   0 |  1.92  2.94 s   3%   0
+4 Hz 8 px    mean 100 ms            72%    0%   48ms |  1.58  1.70 s   2%   0 |  1.81  2.54 s   9%   0
+4 Hz 8 px    1 euro + hold          24%    0%   41ms |  1.57  2.01 s   0%   0 |  2.14  2.86 s   8%   0
+4 Hz 8 px    ours                    0%  100%   36ms |  1.58  2.19 s   0%   0 |  2.28  2.50 s   5%   0
+4 Hz 20 px   nothing               100%    0%    7ms |  2.08  4.58 s  37%   0 | 30.00 30.00 s  73% 158
+4 Hz 20 px   nothing + hold        100%    0%    7ms |  1.67  2.80 s   1%   0 | 11.96 30.00 s  17%  44
+4 Hz 20 px   mean 100 ms            72%    0%   48ms |  1.62  2.23 s  10%   0 |  9.06 28.74 s  61%  25
+4 Hz 20 px   1 euro + hold          30%    0%   40ms |  1.58  2.04 s   0%   0 |  2.29  3.34 s   8%   0
+4 Hz 20 px   ours                    2%   98%   45ms |  1.59  2.22 s   0%   0 |  2.31  3.94 s  14%   0
+5 Hz 3 px    nothing               100%    0%    1ms |  1.56  1.70 s   1%   0 |  1.77  1.93 s   1%   0
+5 Hz 3 px    nothing + hold        100%    0%    1ms |  1.56  1.70 s   1%   0 |  1.77  1.92 s   0%   0
+5 Hz 3 px    mean 100 ms            61%    0%   48ms |  1.57  1.70 s   0%   0 |  1.77  1.94 s   1%   0
+5 Hz 3 px    1 euro + hold          16%   45%   40ms |  1.57  2.13 s   0%   0 |  2.22  2.50 s   7%   0
+5 Hz 3 px    ours                    0%  100%   24ms |  1.56  1.70 s   0%   0 |  1.86  2.38 s   0%   0
+5 Hz 8 px    nothing               100%    0%    3ms |  1.57  1.70 s   0%   0 |  1.87  2.90 s  18%   0
+5 Hz 8 px    nothing + hold        100%    0%    3ms |  1.57  1.70 s   0%   0 |  1.85  2.78 s   6%   0
+5 Hz 8 px    mean 100 ms            59%    0%   48ms |  1.58  1.70 s   0%   0 |  1.78  2.34 s   2%   0
+5 Hz 8 px    1 euro + hold          20%    0%   40ms |  1.57  2.13 s   0%   0 |  2.15  2.51 s   7%   0
+5 Hz 8 px    ours                    0%  100%   24ms |  1.56  1.71 s   0%   0 |  1.95  2.41 s   0%   0
+5 Hz 20 px   nothing               100%    0%    7ms |  1.66  3.31 s  18%   0 | 22.12 30.00 s  60% 111
+5 Hz 20 px   nothing + hold        100%    0%    7ms |  1.66  3.29 s  11%   0 | 15.43 30.00 s  38%  71
+5 Hz 20 px   mean 100 ms            59%    0%   47ms |  1.58  1.71 s   1%   0 |  3.38  8.41 s  32%   0
+5 Hz 20 px   1 euro + hold          24%    0%   40ms |  1.58  1.73 s   0%   0 |  2.14  3.02 s   6%   0
+5 Hz 20 px   ours                    2%   98%   32ms |  1.58  2.15 s   0%   0 |  2.27  2.46 s   0%   0
+6 Hz 3 px    nothing               100%    0%    0ms |  1.56  1.70 s   1%   0 |  1.78  1.93 s   3%   0
+6 Hz 3 px    nothing + hold        100%    0%    0ms |  1.55  1.70 s   0%   0 |  1.77  1.92 s   0%   0
+6 Hz 3 px    mean 100 ms            49%    0%   48ms |  1.57  1.70 s   0%   0 |  1.77  1.95 s   1%   0
+6 Hz 3 px    1 euro + hold          10%   67%   40ms |  1.57  2.13 s   0%   0 |  2.15  2.49 s   6%   0
+6 Hz 3 px    ours                    0%  100%   16ms |  1.56  1.70 s   1%   0 |  1.80  2.35 s   0%   0
+6 Hz 8 px    nothing               100%    0%    2ms |  1.58  1.70 s   1%   0 |  1.91  3.60 s  31%   0
+6 Hz 8 px    nothing + hold        100%    0%    2ms |  1.57  1.69 s   0%   0 |  1.88  2.88 s  12%   0
+6 Hz 8 px    mean 100 ms            46%    0%   47ms |  1.57  1.70 s   0%   0 |  1.78  2.02 s   1%   0
+6 Hz 8 px    1 euro + hold          17%    1%   40ms |  1.58  2.13 s   0%   0 |  2.03  2.49 s   5%   0
+6 Hz 8 px    ours                    0%  100%   20ms |  1.56  1.70 s   0%   0 |  1.82  2.39 s   0%   0
+6 Hz 20 px   nothing               100%    0%    6ms |  1.69  3.22 s  26%   0 |  9.58 27.85 s  89%  28
+6 Hz 20 px   nothing + hold        100%    0%    6ms |  1.67  3.08 s  13%   0 |  5.61 13.80 s  62%   2
+6 Hz 20 px   mean 100 ms            46%    0%   46ms |  1.58  1.70 s   1%   0 |  2.31  3.97 s  33%   0
+6 Hz 20 px   1 euro + hold          21%    0%   39ms |  1.58  1.74 s   0%   0 |  2.10  2.88 s   7%   0
+6 Hz 20 px   ours                    2%   97%   24ms |  1.57  1.74 s   0%   0 |  1.96  2.43 s   0%   0
+8 Hz 3 px    nothing               100%    0%    0ms |  1.56  1.70 s   1%   0 |  1.77  1.93 s   2%   0
+8 Hz 3 px    nothing + hold        100%    0%    0ms |  1.56  1.70 s   0%   0 |  1.77  1.93 s   0%   0
+8 Hz 3 px    mean 100 ms            21%   30%   48ms |  1.57  1.70 s   0%   0 |  1.77  1.95 s   1%   0
+8 Hz 3 px    1 euro + hold           4%   90%   40ms |  1.57  2.14 s   0%   0 |  2.16  2.50 s   6%   0
+8 Hz 3 px    ours                    0%  100%   12ms |  1.55  1.70 s   0%   0 |  1.77  1.93 s   0%   0
+8 Hz 8 px    nothing               100%    0%    1ms |  1.56  1.70 s   0%   0 |  1.91  3.02 s  16%   0
+8 Hz 8 px    nothing + hold        100%    0%    1ms |  1.56  1.70 s   0%   0 |  1.89  2.54 s   8%   0
+8 Hz 8 px    mean 100 ms            21%    1%   48ms |  1.57  1.70 s   0%   0 |  1.78  1.97 s   2%   0
+8 Hz 8 px    1 euro + hold          13%    4%   40ms |  1.57  2.13 s   0%   0 |  2.18  2.50 s   7%   0
+8 Hz 8 px    ours                    0%  100%   12ms |  1.56  1.70 s   0%   0 |  1.78  1.97 s   0%   0
+8 Hz 20 px   nothing               100%    0%    3ms |  1.71  3.07 s  16%   0 |  8.18 20.52 s  75%   9
+8 Hz 20 px   nothing + hold        100%    0%    3ms |  1.70  2.40 s  10%   0 |  5.82 16.20 s  59%   5
+8 Hz 20 px   mean 100 ms            20%    0%   48ms |  1.58  1.70 s   0%   0 |  1.78  2.30 s   1%   0
+8 Hz 20 px   1 euro + hold          16%    0%   40ms |  1.58  1.75 s   0%   0 |  1.99  2.50 s   5%   0
+8 Hz 20 px   ours                    2%   97%   15ms |  1.56  1.70 s   0%   0 |  1.78  2.38 s   0%   0
+10.6 Hz 3 px nothing               100%    0%    0ms |  1.56  1.70 s   0%   0 |  1.77  1.94 s   3%   0
+10.6 Hz 3 px nothing + hold        100%    0%    0ms |  1.55  1.70 s   0%   0 |  1.77  1.92 s   0%   0
+10.6 Hz 3 px mean 100 ms             7%   79%   48ms |  1.57  1.70 s   0%   0 |  1.77  1.94 s   1%   0
+10.6 Hz 3 px 1 euro + hold           1%   98%   40ms |  1.57  2.14 s   1%   0 |  2.14  2.50 s   7%   0
+10.6 Hz 3 px ours                    0%  100%    8ms |  1.55  1.70 s   0%   0 |  1.77  1.92 s   0%   0
+10.6 Hz 8 px nothing               100%    0%    1ms |  1.57  1.70 s   1%   0 |  1.94  3.30 s  20%   0
+10.6 Hz 8 px nothing + hold        100%    0%    1ms |  1.57  1.70 s   0%   0 |  1.89  2.54 s   6%   0
+10.6 Hz 8 px mean 100 ms            12%   15%   48ms |  1.57  1.70 s   0%   0 |  1.77  1.95 s   1%   0
+10.6 Hz 8 px 1 euro + hold          10%    9%   40ms |  1.57  2.14 s   0%   0 |  2.14  2.50 s   6%   0
+10.6 Hz 8 px ours                    1%  100%    8ms |  1.56  1.70 s   0%   0 |  1.77  1.92 s   0%   0
+10.6 Hz 20 px nothing               100%    0%    3ms |  1.70  3.14 s  22%   0 | 11.78 30.00 s  81%  42
+10.6 Hz 20 px nothing + hold        100%    0%    3ms |  1.68  2.63 s  12%   0 |  6.22 16.98 s  53%   5
+10.6 Hz 20 px mean 100 ms            11%    0%   48ms |  1.57  1.70 s   0%   0 |  1.77  1.95 s   1%   0
+10.6 Hz 20 px 1 euro + hold          12%    0%   39ms |  1.57  1.74 s   0%   0 |  1.87  2.49 s   5%   0
+10.6 Hz 20 px ours                    2%   97%    9ms |  1.56  1.70 s   0%   0 |  1.78  2.30 s   0%   0
+
+== Along the slider
+hand         way                   left still   late | 46 px button             | 20 px button
+5 Hz 8 px    slider 0              100%    0%    3ms |  1.57  1.70 s   0%   0 |  1.85  2.80 s   6%   0
+5 Hz 8 px    slider 2               57%    0%    9ms |  1.57  1.70 s   1%   0 |  1.77  1.93 s   0%   0
+5 Hz 8 px    slider 4                2%   99%   24ms |  1.56  1.70 s   0%   0 |  1.86  2.38 s   0%   0
+5 Hz 8 px    slider 6                0%  100%   24ms |  1.56  1.71 s   0%   0 |  1.95  2.41 s   0%   0
+5 Hz 8 px    slider 8                0%  100%   28ms |  1.56  1.74 s   0%   0 |  2.21  2.43 s   0%   0
+5 Hz 8 px    slider 10               0%  100%   28ms |  1.56  2.13 s   0%   0 |  2.27  2.46 s   0%   0
+5 Hz 20 px   slider 0              100%    0%    7ms |  1.66  3.29 s  10%   0 | 15.68 30.00 s  37%  74
+5 Hz 20 px   slider 2               58%    0%   11ms |  1.58  1.71 s   2%   0 |  2.51  7.02 s  18%   0
+5 Hz 20 px   slider 4                3%   92%   28ms |  1.56  1.74 s   0%   0 |  2.21  2.43 s   0%   0
+5 Hz 20 px   slider 6                2%   98%   32ms |  1.58  2.15 s   0%   0 |  2.27  2.46 s   0%   0
+5 Hz 20 px   slider 8                0%  100%   36ms |  1.58  2.19 s   0%   0 |  2.30  2.48 s   0%   0
+5 Hz 20 px   slider 10               0%  100%   40ms |  1.58  2.22 s   0%   0 |  2.31  2.49 s   1%   0
+7 Hz 8 px    slider 0              100%    0%    2ms |  1.57  1.70 s   1%   0 |  1.89  2.59 s   7%   0
+7 Hz 8 px    slider 2               57%    0%    3ms |  1.56  1.70 s   1%   0 |  1.77  1.93 s   1%   0
+7 Hz 8 px    slider 4                2%   99%   12ms |  1.56  1.70 s   0%   0 |  1.77  1.94 s   0%   0
+7 Hz 8 px    slider 6                0%  100%   12ms |  1.56  1.70 s   0%   0 |  1.78  2.22 s   0%   0
+7 Hz 8 px    slider 8                0%  100%   16ms |  1.56  1.70 s   0%   0 |  1.79  2.37 s   0%   0
+7 Hz 8 px    slider 10               0%  100%   16ms |  1.56  1.70 s   0%   0 |  1.81  2.39 s   0%   0
+
+== Following the dot for 20 s, 200 hands of each kind
+true             no beat   Hz off, median     Hz off, 99th      size
+no tremor            97%                -                -         -
+4 Hz 3 px             0%             0.09             0.38    3.5 px
+4 Hz 8 px             0%             0.08             0.35    7.1 px
+4 Hz 20 px            0%             0.08             0.34   16.8 px
+5 Hz 3 px             0%             0.12             0.39    3.3 px
+5 Hz 8 px             0%             0.11             0.40    7.0 px
+5 Hz 20 px            0%             0.11             0.40   16.8 px
+6 Hz 3 px             1%             0.14             0.50    3.2 px
+6 Hz 8 px             0%             0.15             0.51    7.0 px
+6 Hz 20 px            0%             0.15             0.51   16.8 px
+8 Hz 3 px             3%             0.19             0.64    3.1 px
+8 Hz 8 px             0%             0.20             0.69    6.9 px
+8 Hz 20 px            0%             0.20             0.70   16.7 px
+10.6 Hz 3 px         20%             0.27             0.81    2.9 px
+10.6 Hz 8 px          0%             0.26             0.83    6.8 px
+10.6 Hz 20 px         0%             0.27             0.83   16.7 px
