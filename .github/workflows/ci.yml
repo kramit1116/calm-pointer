@@ -13,6 +13,7 @@ jobs:
       - name: Lint and test
         run: |
           cargo fmt --all --check
+          cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --release --locked
           cargo test --release --locked -p calm-pointer
@@ -26,8 +27,12 @@ jobs:
         run: target\release\drive.exe target\release\calm-pointer.exe --shipped --out windows-shipped.txt
         shell: cmd
       - name: The hook on real Windows
-        run: target\release\drive.exe calm-pointer-test.exe --minutes 10 --out windows.txt
+        run: target\release\drive.exe .\calm-pointer-test.exe --minutes 10 --out windows.txt
         shell: cmd
+      - name: What Narrator is told, and pictures of every screen
+        if: always()
+        run: .\crates\drive\look.ps1
+        shell: pwsh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

@@ -7,6 +7,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+calm = { path = "../calm" }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [

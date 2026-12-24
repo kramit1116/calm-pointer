@@ -6,10 +6,13 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 use std::{env, fs};
 use windows_sys::Win32::Foundation::{FILETIME, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::ClientToScreen;
 use windows_sys::Win32::Media::timeBeginPeriod;
 use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
 use windows_sys::Win32::System::Threading::GetProcessTimes;
-use windows_sys::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows_sys::Win32::UI::HiDpi::{
+    DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, GetDpiForWindow, SetProcessDpiAwarenessContext,
+};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
@@ -187,8 +190,24 @@ struct Program {
     window: HWND,
 }
 
+/// Starts the program as it is after setting up: out of sight, in the tray.
 fn start(exe: &Path, data: &Path) -> Option<Program> {
-    let child = Command::new(exe).env("APPDATA", data).env("CALM_STATS", data.join("stats")).spawn().ok()?;
+    let folder = data.join("calm-pointer");
+    fs::create_dir_all(&folder).ok()?;
+    fs::write(folder.join("settings.txt"), "set_up = true\n").ok()?;
+    launch(exe, data, &["--hidden"])
+}
+
+fn launch(exe: &Path, data: &Path, args: &[&str]) -> Option<Program> {
+    // The full path: Windows does not look for a bare name where we stand.
+    let exe = fs::canonicalize(exe).map_err(|e| println!("cannot find {}: {e}", exe.display())).ok()?;
+    let child = Command::new(&exe)
+        .args(args)
+        .env("APPDATA", data)
+        .env("CALM_STATS", data.join("stats"))
+        .spawn()
+        .map_err(|e| println!("cannot start {}: {e}", exe.display()))
+        .ok()?;
     let class = wide("CalmPointerMain");
     for _ in 0..200 {
         wait(50);
@@ -220,7 +239,7 @@ impl Program {
     }
 
     fn quit(mut self) {
-        self.post(WM_CLOSE);
+        self.post(WM_APP + 24);
         for _ in 0..100 {
             wait(50);
             if matches!(self.child.try_wait(), Ok(Some(_))) {
@@ -377,6 +396,58 @@ fn checks(report: &mut Report, exe: &Path, data: &Path, minutes: u64) -> Option<
     Some(())
 }
 
+/// Sets up from the first start using the keyboard alone, following the dot with a hand that shakes five times a
+/// second, and reads what was saved.
+fn set_up(report: &mut Report, exe: &Path, data: &Path) -> Option<()> {
+    let data = data.join("fresh");
+    fs::create_dir_all(&data).ok()?;
+    let program = launch(exe, &data, &[])?;
+    // SAFETY: questions about the program's window.
+    let (scale, mut origin) = unsafe {
+        SetForegroundWindow(program.window);
+        let mut origin = POINT { x: 0, y: 0 };
+        ClientToScreen(program.window, &mut origin);
+        (f64::from(GetDpiForWindow(program.window).max(96)) / 96.0, origin)
+    };
+    // The dot's way, as the program lays it out.
+    origin.x += (320.0 * scale) as i32;
+    origin.y += (360.0 * scale) as i32;
+    wait(500);
+    key(VK_RETURN); // Start
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_secs(23) {
+        let t = began.elapsed();
+        let dot = calm::setup::dot(t.as_millis() as u64);
+        let phase = std::f64::consts::TAU * 5.0 * t.as_secs_f64();
+        let x = f64::from(origin.x) + dot[0] * 250.0 * scale + 9.0 * phase.sin();
+        let y = f64::from(origin.y) + dot[1] * 150.0 * scale + 6.0 * (phase + 1.0).sin();
+        let p = pos();
+        mouse(MOUSEEVENTF_MOVE, x.round() as i32 - p.0, y.round() as i32 - p.1);
+        wait(8);
+    }
+    wait(500);
+    key(VK_RETURN); // Next, after the threads
+    wait(300);
+    // One, Two, the cross, the slider, Back, Next.
+    for _ in 0..5 {
+        key(VK_TAB);
+    }
+    key(VK_RETURN);
+    wait(300);
+    key(VK_RETURN); // Done
+    wait(500);
+    let saved = fs::read_to_string(data.join("calm-pointer").join("settings.txt")).unwrap_or_default();
+    let config = calm::Config::read(&saved);
+    let s = config.settings;
+    report.check(
+        config.set_up && (185.0..=215.0).contains(&s.beat_ms) && (4.0..=14.0).contains(&s.size_px) && s.level == 6,
+        "set up by keyboard alone; the dot finds a 5 Hz, 9 px shake",
+        format!("set up {}, beat {:.0} ms, size {:.1} px, slider {}", config.set_up, s.beat_ms, s.size_px, s.level),
+    );
+    program.quit();
+    Some(())
+}
+
 /// The released program must leave movements made by programs alone.
 fn shipped(report: &mut Report, exe: &Path, data: &Path) -> Option<()> {
     // SAFETY: places the pointer.
@@ -416,7 +487,7 @@ pub fn run() -> ExitCode {
     let ran = if args.iter().any(|a| a == "--shipped") {
         shipped(&mut report, Path::new(exe), &data)
     } else {
-        checks(&mut report, Path::new(exe), &data, minutes)
+        set_up(&mut report, Path::new(exe), &data).and_then(|()| checks(&mut report, Path::new(exe), &data, minutes))
     };
     if ran.is_none() {
         report.check(false, "the program starts", format!("{exe} showed no window"));
