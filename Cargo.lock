@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "calm-filter-prototype"
-version = "0.0.0"
+name = "calm"
+version = "0.1.0"

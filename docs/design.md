@@ -52,6 +52,8 @@ because the pointer is a little late. A plain mean is as quick there, and at eve
 Others have shown part of this with people. *Steady Clicks* (Trewin, Keates, Moffatt 2006, [Napier](https://napier-repository.worktribe.com/output/1497281/developing-steady-clicks-a-method-of-cursor-assistance-for-people-with-motor-impairments), read as an abstract) froze the pointer during clicks for eleven people with motor impairments:
 fewer attempts, and nine of eleven preferred it; dragging could feel harder. Cancelling tremor by its own rhythm goes back at least to [Riviere and others, 1996](https://www.ri.cmu.edu/publications/modeling-and-canceling-tremor-in-human-machine-interfaces).
 
+**Since then** (milestone 1): the prototype became `crates/calm` and `crates/sim`; its filter and `results/prototype.txt` are in the history. Two things changed. The prototype let the raw hand through during a sweep, so at the landing the pointer went past and sprang back (up to 9 px past and 22 px back in the model). Now what the shaking did one and two beats ago is taken off the hand first, which leaves little of it to spring back. And the dot's measurement now refuses a "beat" that is only the slow mistakes of following: a steady hand is given one about 3 times in 100. Current numbers: `results/calm.txt`. At 4 Hz, and for hands that hardly shake, small buttons are still up to 0.5 s slower with the calm than without.
+
 ## How it behaves
 
 **Moving.** As above. When the hand stops sending, the pointer must still arrive: a timer finishes the movement, then stops. No timer runs while the mouse lies still.

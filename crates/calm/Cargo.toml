@@ -1,0 +1,11 @@
+[package]
+name = "calm"
+description = "Calms a pointer moved by a shaking hand. No platform code, no dependencies."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
