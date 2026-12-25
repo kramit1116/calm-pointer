@@ -94,6 +94,13 @@ Whoever cannot follow the dot, or cannot see it, uses the slider alone: it is an
 the F keys can be the on/off key. Tried and not kept: letting our idea of the hand go past the screen's edge by the size of the shaking. The pointer then
 rests 3 px from the edge instead of 16 (20 px shake), but coming away from a corner takes up to 30 px more of the hand: it winds up. Milestone 5, the pull towards buttons, was not built: it was the first thing to cut, and nothing has yet shown that the rest wants it.
 
+**After the review.** "Now try" shows the hand's way and the pointer's in a close-up, four times larger, round the newest place of the
+pointer. Behind the buttons themselves, as the review asked, the shake at rest would be hidden under the button that the pointer stands
+on. All three pressed brings one line, and a button to try once without the calm. A double click is learnt only after "I double-click",
+from the middle one of three tries, kept apart from the measurement (`double_ms`), and can be forgotten from the main window. Setup ends
+by pressing the key twice, with "Start with Windows" beside it. The key screen has three large keys for keyboards without Pause. The
+threads are drawn one after the other unless Windows animations are off.
+
 ## Look and sound
 
 Paper `#f6f2ea`, ink `#1d2433`, one indigo `#2b3f8c` for the calmed thread, the dot, the slider and focus, grey `#6c6f78` for the shaken thread. The picture of the whole thing, icon included, is **a tangled line that becomes a straight one**. No hands, no medical blue cross, no brain.

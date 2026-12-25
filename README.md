@@ -3,9 +3,13 @@
 A small free Windows program for people whose hands shake: with essential tremor, Parkinson's or cerebral palsy, closing a window can take a minute.
 Calm Pointer sits between the mouse and the pointer. You move to a button, and the pointer **stops** on it, while your hand goes on shaking.
 
-![Two screens: the hand's shaking path in grey with the calmed pointer's smooth path over it, and the main window](docs/screens.png)
+![A model: a shaking hand draws a grey tangle round a small button, and the pointer's smooth path ends still inside it](docs/moment.svg)
 
-*The program on a Windows test machine. The grey path is made by a model of a shaking hand, not a person.*
+*The moment it is for, from a model of a hand (`cargo run -p sim -- picture > docs/moment.svg`).*
+
+![Two screens: "Now try", with a close-up where the hand's grey rings go round a still blue dot, and the main window](docs/screens.png)
+
+*The program itself, run under Wine on Linux with made-up shaking.*
 
 It does not treat anything. **No person with tremor has tried it yet.**
 
@@ -13,11 +17,12 @@ It does not treat anything. **No person with tremor has tried it yet.**
 
 - Takes the shaking out of movement as you move, with little delay, and holds the pointer still when you rest.
 - Holds the pointer while you click, so a press does not slip off the button and both halves of a double click land on one spot.
-- Ignores a second click that comes too soon to be meant. How soon that is follows from your shaking's beat; if you double-click,
-  setup asks you to show it, so that your own double click is never eaten.
-- Is set up by doing: follow a dot for 20 seconds and it measures your shaking. After that there is one slider, with a large button
-  at each end.
-- One key (Pause, Scroll Lock or an F key, as you choose) switches it off and on. If the program stops for any reason, the mouse is an ordinary mouse at once.
+- Ignores a second click that comes too soon to be meant. How soon that is follows from your shaking's beat. If you double-click,
+  say so on "Now try" and do it three times: your own double click then gets through. The main window has a button to forget it.
+- Is set up by doing: follow a dot for 20 seconds and it measures your shaking. Then try three buttons, watching a close-up of your
+  hand and the pointer, and if you like, try them once without the calm. After that there is one slider, with a large button at each end.
+- One key (Pause, Scroll Lock or an F key, as you choose) switches it off and on; you press it twice at the end of setup, so your
+  hand knows it. If the program stops for any reason, the mouse is an ordinary mouse at once.
 - No driver, no administrator, no installer, no account, no network. Under 1 MB. English and Hindi.
 
 ## Get it and run it
@@ -67,8 +72,9 @@ With no tremor at all the same button takes 1.8 s without the program and 1.9 s 
 
 On GitHub's Windows machine ([`results/windows.txt`](results/windows.txt)): a hand swinging 16 px left the pointer within 0 px; no processor time while the
 mouse rested; less than 1% of one core while moving; the hook took under 0.2 ms in all 60,429 calls; killed with a button held, the next movement was
-whole and the button came up. Windows' accessibility service was told a name for each of the main window's ten
-controls (nobody has yet listened to it with Narrator).
+whole and the button came up. Windows' accessibility service was told a name for each of the main window's
+controls (nobody has yet listened to it with Narrator). That run was made before the newest screens ("Now try" close-up, the key
+lesson, the double-click question); those have been run under Wine only.
 
 ## How it works
 

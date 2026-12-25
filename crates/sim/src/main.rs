@@ -1,5 +1,7 @@
 //! Writes the measurements: `cargo run --release -p sim > results/calm.txt`
 
+mod picture;
+
 use calm::Settings;
 use sim::trial::{Hit, after_setup, follow, late, reach, rest, uneven_errors, uneven_rest};
 use sim::ways::{Mean, Nothing, OneEuro, Other, Ours, Way};
@@ -91,6 +93,9 @@ fn rows(jobs: &[(String, Kind, f64, f64)]) {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("picture") {
+        return picture::moment();
+    }
     println!("A model of a shaking hand, not a person. Made by: cargo run --release -p sim");
     println!(
         "left: shaking of the pointer at rest, as a share of the hand's. still: share of the time the pixel did not move"

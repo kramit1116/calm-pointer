@@ -12,7 +12,9 @@ Start `calm-pointer.exe`, follow the dot, press the three buttons, then use the 
 4. Did following the dot feel like a test?
 5. Did any word on the screen make you feel ill or small?
 6. Are "less calm" and "more calm" easy to press? And the slider's knob?
-7. If you double-click: after setup, does opening a file still work? Do you still get clicks you did not mean?
+7. If you double-click: after "I double-click" and three tries, does opening a file still work? Do you still get clicks you did not mean?
+8. On "Now try", does the close-up make sense: the grey line your hand, the blue dot the pointer? Or is it only something moving?
+9. Did trying "without the calm" help you, or did it upset you?
 
 ## Anyone with Windows
 
@@ -33,3 +35,5 @@ The words are in `crates/app/src/strings.rs`. Least sure:
 - "आपका हाथ अपने ढंग से चलता है।" for "your hand moves in its own way" (said to someone whose shaking is uneven): it must not sound like a fault.
 - "अभी कोई कुंजी इसे चालू-बंद नहीं करती।" for "no key switches it on and off yet".
 - "धूसर रेखा" for "grey line"; "सलेटी" may be plainer.
+- "मैं डबल-क्लिक करता/करती हूँ" for "I double-click": the two genders in one label may read badly; "डबल-क्लिक मेरे काम आता है" is another way.
+- "पास से" for "close up" (the small box on "Now try").
