@@ -95,7 +95,7 @@ impl App {
         self.on = on;
         // While the dot is followed the hand itself is measured: the choice takes effect afterwards.
         if self.ui.screen != screens::Screen::Follow {
-            self.hook.post(hook::SET_ON, usize::from(on));
+            self.hook.post(hook::SET_ON, usize::from(on && !self.ui.without));
         }
     }
 }
@@ -347,7 +347,7 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, w: WPARAM, l: 
                 0
             }
             WM_TIMER => {
-                screens::tick();
+                screens::tick(w);
                 0
             }
             WM_CTLCOLORSTATIC | WM_CTLCOLORBTN => {

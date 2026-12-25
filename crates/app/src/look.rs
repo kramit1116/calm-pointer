@@ -5,7 +5,9 @@ use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::{COLORREF, RECT};
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
-use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETHIGHCONTRAST, SystemParametersInfoW};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    SPI_GETCLIENTAREAANIMATION, SPI_GETHIGHCONTRAST, SystemParametersInfoW,
+};
 
 use crate::win::wide;
 
@@ -70,6 +72,14 @@ pub fn font(px: i32, bold: bool, language: Language) -> HFONT {
             face.as_ptr(),
         )
     }
+}
+
+/// Whether Windows is set to move things on screen. Someone who has switched that off gets pictures at once.
+pub fn animations() -> bool {
+    let mut on = 1i32;
+    // SAFETY: writes one BOOL.
+    let asked = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut on).cast(), 0) };
+    asked == 0 || on != 0
 }
 
 /// How many times finer than the screen things are drawn before being shrunk, which smooths their edges.

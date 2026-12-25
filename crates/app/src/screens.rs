@@ -4,13 +4,15 @@
 //! Places and sizes are in pixels at 100 % scaling and multiplied by the screen's scale.
 
 use crate::follow::Recorder;
-use crate::look::{Shape, colours, draw, font};
+use crate::look::{Shape, animations, colours, draw, font};
 use crate::strings::{Words, fill, key_name, words};
 use crate::win::{self, App, wide, with};
 use crate::{hook, startup};
 use calm::setup::{self, FOLLOW_MS, LAP_MS, LEAD_IN_MS};
 use calm::{Language, Point, Settings, Shake, measure};
+use std::collections::VecDeque;
 use std::ptr::{null, null_mut};
+use std::time::Instant;
 use windows_sys::Win32::Foundation::{HWND, POINT, RECT};
 use windows_sys::Win32::Graphics::Gdi::{ClientToScreen, DeleteObject, HDC, HFONT, InvalidateRect};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -30,6 +32,19 @@ pub const HEIGHT: i32 = 640;
 /// The dot's way: its middle and how far it goes each way.
 const MIDDLE: (i32, i32) = (320, 360);
 const REACH: (i32, i32) = (250, 150);
+/// The close-up on "Now try": where it is, and how many times larger things are in it.
+const CLOSE_UP: (i32, i32, i32, i32) = (372, 164, 244, 156);
+const LARGER: f64 = 4.0;
+/// How much of the hand's and the pointer's way the close-up keeps, in samples of 16 ms: a second and a half.
+const TRAIL: usize = 96;
+/// The threads are drawn one after the other: the hand's in the first part, then the pointer's over it.
+const HAND_MS: f64 = 900.0;
+const CALMED_MS: f64 = 1800.0;
+
+// Timers.
+const FOLLOWING: usize = 1;
+const LIVE: usize = 2;
+const REVEAL: usize = 3;
 
 // Control ids. 1 is Enter and 2 is Esc.
 const STATE: i32 = 10;
@@ -60,6 +75,14 @@ const DONE: i32 = 220;
 const LESS: i32 = 110;
 const MORE: i32 = 111;
 const TWICE: i32 = 213;
+const ALL_THREE: i32 = 17;
+const INTERRUPTED: i32 = 18;
+const LEARN: i32 = 19;
+const WITHOUT: i32 = 214;
+const FINISH: i32 = 221;
+const FORGET: i32 = 112;
+/// One button for each key that is likely to be free: PAUSE_KEY, SCROLL_KEY, F8_KEY.
+const KEYS: [(i32, u32); 3] = [(230, 0x13), (231, 0x91), (232, 0x77)];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Screen {
@@ -70,6 +93,7 @@ pub enum Screen {
     Thread,
     Try,
     Key,
+    Learn,
 }
 
 /// What following the dot gave: the last round of the hand and the calmed pointer, and the measurement.
@@ -90,6 +114,22 @@ pub struct Ui {
     key_first: bool,
     /// When the last press on the double-click button was let go.
     let_go: Option<u32>,
+    /// The next release ends a double click already counted: the next try begins after it.
+    counted: bool,
+    /// The gaps of the double clicks shown so far; `None` until the person says they double-click.
+    gaps: Option<Vec<u64>>,
+    /// Which of the three buttons have been pressed, one bit each.
+    pressed: u8,
+    /// The person is trying "Now try" with the calm off, to feel the difference.
+    pub without: bool,
+    /// The hand's way and the pointer's, newest last, on the screen.
+    pub trail: VecDeque<((i32, i32), (i32, i32))>,
+    /// Since when the threads are being drawn; `None` once they are whole.
+    pub reveal: Option<Instant>,
+    /// How often the key has been pressed on the screen that teaches it.
+    learnt: u8,
+    /// For pictures: nothing on screen changes by itself.
+    pub still: bool,
     pub result: Studied,
     /// For pictures: where the dot is when no one follows it.
     pub still_clock: u64,
@@ -198,7 +238,7 @@ pub fn go(screen: Screen) {
     let window = with(|a| a.window).unwrap_or(null_mut());
     if before == Screen::Follow && screen != Screen::Follow {
         // SAFETY: our own timer.
-        unsafe { KillTimer(window, 1) };
+        unsafe { KillTimer(window, FOLLOWING) };
         let recorder = with(|a| {
             a.set_on(a.on);
             a.ui.recorder.take()
@@ -206,10 +246,18 @@ pub fn go(screen: Screen) {
         drop(recorder);
     }
     if before == Screen::Try && screen != Screen::Try {
+        // SAFETY: our own timer.
+        unsafe { KillTimer(window, LIVE) };
         with(|a| {
+            a.ui.without = false;
             a.set_on(a.on);
             a.hook.set_settings(a.filter());
         });
+    }
+    if before == Screen::Thread && screen != Screen::Thread {
+        // SAFETY: our own timer.
+        unsafe { KillTimer(window, REVEAL) };
+        with(|a| a.ui.reveal = None);
     }
     if before == Screen::Key
         && screen != Screen::Key
@@ -223,9 +271,26 @@ pub fn go(screen: Screen) {
         Screen::Try => {
             with(|a| {
                 a.ui.let_go = None;
+                a.ui.gaps = None;
+                a.ui.pressed = 0;
+                a.ui.trail.clear();
                 a.hook.set_settings(a.filter());
                 a.hook.post(hook::SET_ON, 1);
             });
+            if with(|a| a.ui.still) != Some(true) {
+                // SAFETY: our own timer.
+                unsafe { SetTimer(window, LIVE, 16, None) };
+            }
+        }
+        Screen::Thread => {
+            if with(|a| !a.ui.still) == Some(true) && animations() {
+                with(|a| a.ui.reveal = Some(Instant::now()));
+                // SAFETY: our own timer.
+                unsafe { SetTimer(window, REVEAL, 30, None) };
+            }
+        }
+        Screen::Learn => {
+            with(|a| a.ui.learnt = 0);
         }
         _ => {}
     }
@@ -243,18 +308,26 @@ pub fn activated(active: bool) {
             with(|a| a.has_key = has_key);
         }
         // Someone was called away: what the pointer does now is not their hand following the dot.
-        Screen::Follow if !active => go(Screen::Intro),
+        Screen::Follow if !active => {
+            go(Screen::Intro);
+            if let Some(language) = with(|a| a.language()) {
+                set_text(INTERRUPTED, words(language).interrupted);
+            }
+        }
         _ => {}
     }
 }
 
-/// Watches the double-click button, to learn how quickly this person presses twice on purpose.
+/// Watches the double-click button, once the person has said that they double-click, to learn how quickly they press
+/// twice on purpose. The middle one of three tries is taken: one press that arrives twice by shaking does not decide.
 pub fn mouse_seen(msg: &MSG) {
     if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_LBUTTONUP) || msg.hwnd != control(TWICE) {
         return;
     }
     if msg.message == WM_LBUTTONUP {
-        with(|a| a.ui.let_go = Some(msg.time));
+        with(|a| {
+            a.ui.let_go = (!std::mem::take(&mut a.ui.counted)).then_some(msg.time);
+        });
         return;
     }
     let Some(Some(let_go)) = with(|a| a.ui.let_go.take()) else { return };
@@ -262,14 +335,26 @@ pub fn mouse_seen(msg: &MSG) {
     if gap > 1000 {
         return;
     }
-    let Some(language) = with(|a| {
-        a.config.settings = a.config.settings.allow_double(u64::from(gap));
-        a.save();
-        a.language()
+    let Some(Some((shown, language))) = with(|a| {
+        let language = a.language();
+        let gaps = a.ui.gaps.as_mut().filter(|g| g.len() < 3)?;
+        gaps.push(u64::from(gap));
+        a.ui.counted = true;
+        let shown = gaps.len();
+        if shown == 3 {
+            let mut sorted = gaps.clone();
+            sorted.sort_unstable();
+            a.config.double_ms = Some(sorted[1]);
+            a.hook.set_settings(a.filter());
+            a.save();
+        }
+        Some((shown, language))
     }) else {
         return;
     };
-    set_text(TWICE, words(language).twice_done);
+    let w = words(language);
+    let text = if shown == 3 { w.twice_done.to_string() } else { fill(w.twice_again, &[&shown.to_string()]) };
+    set_text(TWICE, &text);
 }
 
 /// One screen's controls, being made.
@@ -388,35 +473,42 @@ pub fn rebuild() {
     let (body, title, large, small) = (b.body, b.title, b.large, b.small);
     let hindi = font(px(19.0), false, Language::Hindi);
     let focus = match screen {
+        // What matters every day first and large; what is set once, smaller, below a line.
         Screen::Main => {
             b.text(0, w.title, (24, 16, 440, 48), title);
             b.text(STATE, if on { w.on } else { w.off }, (24, 70, 592, 34), large);
-            let first = b.button(TOGGLE, if on { w.switch_off } else { w.switch_on }, (24, 110, 300, 56));
-            b.slider(186, config.settings.level);
-            b.button(AGAIN, w.follow_again, (24, 300, 340, 48));
-            b.tick_box(SECOND, w.ignore_second, (24, 360, 592, 48), config.ignore_second);
-            b.tick_box(STARTUP, w.start_with_windows, (24, 410, 290, 48), startup::is_on());
-            b.tick_box(SOUNDS, w.sounds, (326, 410, 290, 48), config.sounds);
-            b.text(0, w.language, (24, 476, 150, 28), body);
+            let first = b.button(TOGGLE, if on { w.switch_off } else { w.switch_on }, (24, 110, 592, 64));
+            b.slider(192, config.settings.level);
+            b.body = small;
+            b.button(AGAIN, w.follow_again, (24, 314, 300, 48));
+            let shown = config.double_ms.is_some();
+            b.tick_box(SECOND, w.ignore_second, (24, 368, if shown { 364 } else { 592 }, 48), config.ignore_second);
+            if shown {
+                b.button(FORGET, w.forget_double, (396, 368, 220, 48));
+            }
+            b.tick_box(STARTUP, w.start_with_windows, (24, 418, 290, 48), startup::is_on());
+            b.tick_box(SOUNDS, w.sounds, (326, 418, 290, 48), config.sounds);
+            b.text(0, w.language, (24, 480, 150, 28), small);
             for (id, name, is, x) in
                 [(ENGLISH, "English", Language::English, 180), (HINDI, "हिन्दी", Language::Hindi, 330)]
             {
                 let group = if id == ENGLISH { WS_GROUP | WS_TABSTOP } else { 0 };
-                let face = if is == Language::Hindi { hindi } else { body };
-                let h = b.make("BUTTON", id, name, group | BS_AUTORADIOBUTTON as u32, (x, 464, 140, 48), face);
+                let face = if is == Language::Hindi { hindi } else { small };
+                let h = b.make("BUTTON", id, name, group | BS_AUTORADIOBUTTON as u32, (x, 468, 140, 48), face);
                 // SAFETY: our own control.
                 unsafe { SendMessageW(h, BM_SETCHECK, usize::from(language == is), 0) };
             }
             let line = if has_key { fill(w.key_is, &[&key]) } else { w.no_key.to_string() };
-            b.make("STATIC", KEY_LINE, &line, WS_GROUP, (24, 530, 370, 52), body);
-            b.button(CHANGE_KEY, w.change_key, (404, 524, 212, 48));
-            b.text(0, w.promise, (24, 586, 396, 48), small);
-            b.button(QUIT, w.quit, (436, 584, 180, 48));
+            b.make("STATIC", KEY_LINE, &line, WS_GROUP, (24, 530, 370, 40), small);
+            b.button(CHANGE_KEY, w.change_key, (404, 522, 212, 48));
+            b.text(0, w.promise, (24, 576, 396, 62), small);
+            b.button(QUIT, w.quit, (436, 582, 180, 48));
             first
         }
         Screen::Intro => {
             b.text(0, w.see_title, (40, 40, 560, 100), title);
             b.text(0, w.see_help, (40, 150, 560, 110), large);
+            b.text(INTERRUPTED, "", (40, 500, 560, 34), body);
             let first = b.button(START, w.start, (40, 540, 280, 64));
             // Once set up there is nothing to skip: going back must leave everything as it was.
             b.button(SKIP, if config.set_up { w.back } else { w.skip }, (440, 548, 160, 48));
@@ -450,21 +542,42 @@ pub fn rebuild() {
         }
         Screen::Try => {
             b.text(0, w.try_title, (24, 16, 480, 44), title);
-            b.text(0, w.try_help, (24, 70, 500, 72), large);
-            let first = b.button(ONE, w.one, (70, 180, 160, 56));
-            b.button(TWO, w.two, (340, 270, 160, 56));
+            b.text(0, w.try_help, (24, 66, 530, 94), large);
+            let first = b.button(ONE, w.one, (24, 176, 150, 56));
+            b.button(TWO, w.two, (188, 256, 150, 56));
             b.button(CROSS, w.cross, (568, 16, 48, 48));
-            b.slider(382, config.settings.level);
-            b.button(TWICE, w.twice, (24, 500, 592, 56));
+            b.text(0, w.close_up, (CLOSE_UP.0, CLOSE_UP.1 + CLOSE_UP.3 + 2, CLOSE_UP.2, 22), small);
+            // Both come when all three have been pressed.
+            b.text(ALL_THREE, w.all_three, (24, 344, 334, 50), small);
+            b.button(WITHOUT, w.without_calm, (372, 346, 244, 48));
+            b.slider(398, config.settings.level);
+            b.button(TWICE, w.twice, (24, 502, 592, 52));
             b.button(BACK, w.back, (24, 576, 160, 48));
             b.button(NEXT, w.next, (436, 576, 180, 48));
+            for (id, h) in &b.made {
+                if matches!(*id, ALL_THREE | WITHOUT) {
+                    // SAFETY: hidden until earned.
+                    unsafe { ShowWindow(*h, SW_HIDE) };
+                }
+            }
             first
         }
         Screen::Key => {
             b.text(0, w.key_title, (40, 40, 560, 100), title);
             b.text(KEY_LINE, &fill(w.key_help, &[&key]), (40, 160, 560, 90), large);
             b.text(KEY_NOTE, "", (40, 270, 560, 90), large);
+            // Not every keyboard has a Pause key, and not every hand can find it.
+            for (i, (id, vk)) in KEYS.into_iter().enumerate() {
+                let name = key_name(vk).unwrap_or_default();
+                b.button(id, &name, (40 + 190 * i as i32, 380, 180, 64));
+            }
             b.button(DONE, w.done, (40, 548, 220, 56))
+        }
+        Screen::Learn => {
+            b.text(0, w.learn_title, (40, 40, 560, 100), title);
+            b.text(LEARN, &fill(w.learn_first, &[&key]), (40, 170, 560, 110), large);
+            b.tick_box(STARTUP, w.learn_startup, (40, 440, 560, 56), startup::is_on());
+            b.button(FINISH, w.finish, (40, 548, 220, 56))
         }
     };
     let fonts = vec![body, title, large, small, hindi];
@@ -492,9 +605,28 @@ fn set_text(id: i32, text: &str) {
     }
 }
 
-/// The calm was switched: the main screen says so.
+/// The calm was switched: the main screen says so, and the screen that teaches the key counts it.
 pub fn refresh_state() {
-    let Some((on, language, screen)) = with(|a| (a.on, a.language(), a.ui.screen)) else { return };
+    let Some((on, language, screen, key)) = with(|a| (a.on, a.language(), a.ui.screen, a.config.key)) else { return };
+    if screen == Screen::Learn {
+        let w = words(language);
+        let times = with(|a| {
+            a.ui.learnt = a.ui.learnt.saturating_add(1);
+            a.ui.learnt
+        });
+        let key = key_name(key).unwrap_or_default();
+        let text = match (on, times) {
+            (false, _) => fill(w.learn_off, &[&key]),
+            (true, Some(2..)) => w.learn_on.to_string(),
+            (true, _) => fill(w.learn_first, &[&key]),
+        };
+        set_text(LEARN, &text);
+        // The picture beside the words changes with the key.
+        if let Some(window) = with(|a| a.window) {
+            // SAFETY: asks for our own window to be painted.
+            unsafe { InvalidateRect(window, null(), 1) };
+        }
+    }
     if screen == Screen::Main {
         let w = words(language);
         set_text(STATE, if on { w.on } else { w.off });
@@ -519,6 +651,7 @@ pub fn enter(focus: HWND) {
         Screen::Follow => return,
         Screen::Thread | Screen::Try => NEXT,
         Screen::Key => DONE,
+        Screen::Learn => FINISH,
     });
 }
 
@@ -545,6 +678,7 @@ pub fn clicked(id: i32) {
                 PostMessageW(window, WM_CLOSE, 0, 0);
             },
             Screen::Intro => clicked(SKIP),
+            Screen::Learn => clicked(FINISH),
             _ => clicked(BACK),
         },
         TOGGLE => win::toggle(),
@@ -557,6 +691,13 @@ pub fn clicked(id: i32) {
             });
         }
         STARTUP => startup::set(checked()),
+        FORGET => {
+            with(|a| {
+                a.config.double_ms = None;
+                apply(a);
+            });
+            rebuild();
+        }
         SOUNDS => {
             let on = checked();
             with(|a| {
@@ -595,16 +736,39 @@ pub fn clicked(id: i32) {
         BACK => go(match screen {
             Screen::Follow | Screen::Thread => Screen::Intro,
             Screen::Try => Screen::Intro,
-            Screen::Intro | Screen::Key | Screen::Main => Screen::Main,
+            Screen::Intro | Screen::Key | Screen::Learn | Screen::Main => Screen::Main,
         }),
         DETAILS => {
             // SAFETY: shows our own control.
             unsafe { ShowWindow(control(DETAILS_TEXT), SW_SHOW) };
         }
-        ONE | TWO | CROSS => {
-            if let Some(language) = with(|a| a.language()) {
-                let w = words(language);
-                set_text(id, if id == CROSS { "✓" } else { w.pressed });
+        ONE | TWO | CROSS => press(id),
+        WITHOUT => try_without(),
+        // The person says so before anything is learnt from their presses.
+        TWICE => {
+            let Some(Some(language)) = with(|a| {
+                if a.ui.gaps.is_some() {
+                    return None;
+                }
+                a.ui.gaps = Some(vec![]);
+                a.ui.let_go = None;
+                a.ui.counted = false;
+                Some(a.language())
+            }) else {
+                return;
+            };
+            set_text(TWICE, words(language).twice_now);
+        }
+        FINISH => {
+            // Whatever the key was pressed, setting up ends with the calm on.
+            if with(|a| a.on) == Some(false) {
+                win::toggle();
+            }
+            go(Screen::Main);
+        }
+        230..=232 => {
+            if let Some(&(_, vk)) = KEYS.iter().find(|k| k.0 == id) {
+                key_pressed(vk);
             }
         }
         DONE => {
@@ -625,9 +789,83 @@ pub fn clicked(id: i32) {
                 a.config.set_up = true;
                 a.save();
             });
-            go(Screen::Main);
+            // The first time, the key is tried before it is needed.
+            go(if set_up { Screen::Main } else { Screen::Learn });
         }
         _ => {}
+    }
+}
+
+/// One of the three buttons of "Now try".
+fn press(id: i32) {
+    let Some((language, pressed, without)) = with(|a| {
+        a.ui.pressed |= 1 << (id - ONE);
+        (a.language(), a.ui.pressed, a.ui.without)
+    }) else {
+        return;
+    };
+    let w = words(language);
+    set_text(id, if id == CROSS { "√" } else { w.pressed });
+    if pressed == 0b111 {
+        set_text(ALL_THREE, if without { w.calm_off_try } else { w.all_three });
+        for id in [ALL_THREE, WITHOUT] {
+            // SAFETY: shows our own control.
+            unsafe { ShowWindow(control(id), SW_SHOW) };
+        }
+    }
+}
+
+/// Switches the calm off for another go at the three buttons, or back on.
+fn try_without() {
+    let Some((language, without)) = with(|a| {
+        a.ui.without = !a.ui.without;
+        a.ui.pressed = 0;
+        a.ui.trail.clear();
+        a.set_on(a.on);
+        (a.language(), a.ui.without)
+    }) else {
+        return;
+    };
+    let w = words(language);
+    set_text(ONE, w.one);
+    set_text(TWO, w.two);
+    set_text(CROSS, w.cross);
+    set_text(WITHOUT, if without { w.with_calm } else { w.without_calm });
+    set_text(ALL_THREE, if without { w.calm_off_try } else { "" });
+}
+
+/// Notes where the hand and the pointer are, for the close-up.
+fn watch_live() {
+    let Some(window) = with(|a| a.window) else { return };
+    let mut p = POINT { x: 0, y: 0 };
+    // SAFETY: writes one POINT.
+    unsafe { GetCursorPos(&mut p) };
+    let pointer = (p.x, p.y);
+    let changed = with(|a| {
+        // With the calm off the pointer is the hand.
+        let hand = if a.on && !a.ui.without { hook::hand() } else { pointer };
+        let resting = a.ui.trail.len() == TRAIL && a.ui.trail.iter().all(|&s| s == (hand, pointer));
+        a.ui.trail.push_back((hand, pointer));
+        while a.ui.trail.len() > TRAIL {
+            a.ui.trail.pop_front();
+        }
+        !resting
+    });
+    if changed == Some(true) {
+        let area = close_up(window);
+        // SAFETY: asks for our own window to be painted.
+        unsafe { InvalidateRect(window, &area, 0) };
+    }
+}
+
+fn close_up(window: HWND) -> RECT {
+    let scale = with(|a| a.ui.scale).unwrap_or_else(|| scale_of(window));
+    let px = |v: i32| (f64::from(v) * scale).round() as i32;
+    RECT {
+        left: px(CLOSE_UP.0),
+        top: px(CLOSE_UP.1),
+        right: px(CLOSE_UP.0 + CLOSE_UP.2),
+        bottom: px(CLOSE_UP.1 + CLOSE_UP.3),
     }
 }
 
@@ -661,12 +899,28 @@ fn follow(window: HWND) {
         with(|a| a.hook.post(hook::SET_ON, 0));
         ClientToScreen(window, &mut middle);
         SetCursorPos(middle.x, middle.y);
-        SetTimer(window, 1, 16, None);
+        SetTimer(window, FOLLOWING, 16, None);
     }
     with(|a| a.ui.recorder = Some(Recorder::start((middle.x, middle.y))));
 }
 
-pub fn tick() {
+pub fn tick(timer: usize) {
+    match timer {
+        LIVE => return watch_live(),
+        REVEAL => {
+            let Some((window, since)) = with(|a| (a.window, a.ui.reveal)) else { return };
+            if since.is_none_or(|s| s.elapsed().as_secs_f64() * 1000.0 >= HAND_MS + CALMED_MS) {
+                with(|a| a.ui.reveal = None);
+                // SAFETY: our own timer.
+                unsafe { KillTimer(window, REVEAL) };
+            }
+            let area = area(window);
+            // SAFETY: asks for our own window to be painted.
+            unsafe { InvalidateRect(window, &area, 0) };
+            return;
+        }
+        _ => {}
+    }
     let Some((window, clock, done, language)) = with(|a| {
         let language = a.language();
         a.ui.recorder.as_ref().map(|r| (a.window, r.clock(), r.done(), language))
@@ -733,9 +987,11 @@ fn mark(scale: f64, x: f64, y: f64, width: f64) -> Vec<Point> {
 }
 
 pub fn paint(dc: HDC) {
-    let Some((window, screen, scale, clock, result)) = with(|a| {
+    let Some((window, screen, scale, clock, result, trail, reveal)) = with(|a| {
         let clock = a.ui.recorder.as_ref().map_or(a.ui.still_clock, Recorder::clock);
-        (a.window, a.ui.screen, a.ui.scale, clock, a.ui.result.clone())
+        let trail: Vec<_> = a.ui.trail.iter().copied().collect();
+        let reveal = a.ui.reveal.map(|s| s.elapsed().as_secs_f64() * 1000.0);
+        (a.window, a.ui.screen, a.ui.scale, clock, a.ui.result.clone(), trail, reveal)
     }) else {
         return;
     };
@@ -748,6 +1004,9 @@ pub fn paint(dc: HDC) {
                 let area = RECT { left: px(470), top: px(20), right: px(620), bottom: px(64) };
                 let line = mark(scale, 6.0, 22.0, 138.0);
                 draw(dc, area, c.paper, &[Shape::Line(&line, 2.5 * scale, c.indigo)]);
+                let area = RECT { left: px(24), top: px(296), right: px(616), bottom: px(300) };
+                let rule = [[0.0, 2.0 * scale], [f64::from(px(592)), 2.0 * scale]];
+                draw(dc, area, c.paper, &[Shape::Line(&rule, scale, c.grey)]);
             }
             Screen::Intro => {
                 let area = RECT { left: px(40), top: px(290), right: px(600), bottom: px(500) };
@@ -781,8 +1040,13 @@ pub fn paint(dc: HDC) {
                         &[Shape::Line(&way, 1.0 * scale, c.grey), Shape::Dot(at, 17.0 * scale, c.indigo)],
                     );
                 } else {
-                    let hand: Vec<Point> = result.hand.iter().map(place).collect();
-                    let calmed: Vec<Point> = result.calmed.iter().map(place).collect();
+                    // How much of each thread is there yet.
+                    let part = |points: &[Point], from: f64, lasts: f64| -> Vec<Point> {
+                        let done = reveal.map_or(1.0, |t| ((t - from) / lasts).clamp(0.0, 1.0));
+                        points.iter().take((points.len() as f64 * done).ceil() as usize).map(place).collect()
+                    };
+                    let hand = part(&result.hand, 0.0, HAND_MS);
+                    let calmed = part(&result.calmed, HAND_MS, CALMED_MS);
                     draw(
                         dc,
                         area,
@@ -791,7 +1055,49 @@ pub fn paint(dc: HDC) {
                     );
                 }
             }
-            Screen::Try | Screen::Key => {}
+            Screen::Try => {
+                let area = close_up(window);
+                let (w, h) = (f64::from(area.right - area.left), f64::from(area.bottom - area.top));
+                let frame = [[1.0, 1.0], [w - 2.0, 1.0], [w - 2.0, h - 2.0], [1.0, h - 2.0], [1.0, 1.0]];
+                // The pointer's newest place is kept in the middle, and all around it is shown larger.
+                let mut newest = POINT { x: 0, y: 0 };
+                if let Some(&(_, p)) = trail.last() {
+                    newest = POINT { x: p.0, y: p.1 };
+                }
+                let place = |p: (i32, i32)| {
+                    [w / 2.0 + f64::from(p.0 - newest.x) * LARGER, h / 2.0 + f64::from(p.1 - newest.y) * LARGER]
+                };
+                let hand: Vec<Point> = trail.iter().map(|s| place(s.0)).collect();
+                let pointer: Vec<Point> = trail.iter().map(|s| place(s.1)).collect();
+                let mut shapes = vec![Shape::Line(&frame, scale, c.grey)];
+                if !trail.is_empty() {
+                    shapes.push(Shape::Line(&hand, 1.5 * scale, c.grey));
+                    shapes.push(Shape::Line(&pointer, 4.0 * scale, c.indigo));
+                    shapes.push(Shape::Dot([w / 2.0, h / 2.0], 7.0 * scale, c.indigo));
+                }
+                draw(dc, area, c.paper, &shapes);
+            }
+            // On, the shaking line comes to rest; off, it goes on shaking all the way. The words say it too.
+            Screen::Learn => {
+                let area = RECT { left: px(40), top: px(290), right: px(600), bottom: px(410) };
+                let on = with(|a| a.on).unwrap_or(true);
+                let line: Vec<Point> = if on {
+                    mark(scale, 40.0, 60.0, 440.0)
+                } else {
+                    (0..=440)
+                        .map(|i| {
+                            let t = f64::from(i);
+                            [(40.0 + t) * scale, (60.0 + 14.0 * (t * 0.118).sin()) * scale]
+                        })
+                        .collect()
+                };
+                let mut shapes = vec![Shape::Line(&line, 3.0 * scale, if on { c.indigo } else { c.grey })];
+                if on {
+                    shapes.push(Shape::Dot([500.0 * scale, 60.0 * scale], 18.0 * scale, c.indigo));
+                }
+                draw(dc, area, c.paper, &shapes);
+            }
+            Screen::Key => {}
         }
     }
 }

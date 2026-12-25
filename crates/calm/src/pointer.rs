@@ -141,6 +141,12 @@ impl Calm {
         (self.placed[0], self.placed[1])
     }
 
+    /// Where the hand alone would have the pointer now: what the calm takes the shaking out of.
+    pub fn hand(&self) -> (i32, i32) {
+        let p = pixel(self.hand);
+        (p[0], p[1])
+    }
+
     /// Whether a click is holding the pointer where it is.
     pub fn is_holding(&self) -> bool {
         self.hold.is_some()

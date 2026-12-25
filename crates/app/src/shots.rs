@@ -30,6 +30,7 @@ pub fn take_if_asked(window: HWND) {
         let scale = a.ui.scale;
         screens::study(a, &made_up_follow(scale), scale);
         a.ui.still_clock = 3300;
+        a.ui.still = true;
     });
     win::show(window);
     // SAFETY: keeps our window above everything while the pictures are taken.
@@ -41,8 +42,21 @@ pub fn take_if_asked(window: HWND) {
         (Screen::Thread, "thread"),
         (Screen::Try, "try"),
         (Screen::Key, "key"),
+        (Screen::Learn, "learn"),
     ] {
         screens::go(screen);
+        if screen == Screen::Try {
+            // A hand shaking round a pointer that stands still.
+            with(|a| {
+                a.ui.trail = (0..96)
+                    .map(|i| {
+                        let p = f64::from(i) * 0.5;
+                        let hand = ((11.0 * p.sin() + 3.0 * (p * 0.13).sin()) as i32, (8.0 * (p + 1.3).sin()) as i32);
+                        (hand, (0, 0))
+                    })
+                    .collect();
+            });
+        }
         pump();
         if let Some(bmp) = picture(window) {
             let _ = std::fs::write(dir.join(format!("{name}.bmp")), bmp);

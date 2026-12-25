@@ -436,6 +436,23 @@ fn set_up(report: &mut Report, exe: &Path, data: &Path) -> Option<()> {
     wait(300);
     key(VK_RETURN); // Done
     wait(500);
+    // The last screen of setting up: the key is tried before it is needed.
+    let asked = text_of(program.window, 19);
+    key(VK_PAUSE);
+    wait(300);
+    let off = text_of(program.window, 19);
+    key(VK_PAUSE);
+    wait(300);
+    let on = text_of(program.window, 19);
+    report.check(
+        asked.contains("Pause") && off.contains("off") && on.contains("your key"),
+        "the key is taught by pressing it twice",
+        format!("'{asked}', then '{off}', then '{on}'"),
+    );
+    key(VK_RETURN); // Finish
+    wait(300);
+    let state = text_of(program.window, 10);
+    report.check(state.contains("on"), "setting up ends on the main screen with the calm on", format!("'{state}'"));
     let saved = fs::read_to_string(data.join("calm-pointer").join("settings.txt")).unwrap_or_default();
     let config = calm::Config::read(&saved);
     let s = config.settings;
@@ -444,8 +461,58 @@ fn set_up(report: &mut Report, exe: &Path, data: &Path) -> Option<()> {
         "set up by keyboard alone; the dot finds a 5 Hz, 9 px shake",
         format!("set up {}, beat {:.0} ms, size {:.1} px, slider {}", config.set_up, s.beat_ms, s.size_px, s.level),
     );
+    double_click(report, &program, &data);
     program.quit();
     Some(())
+}
+
+/// A press and release of the left button, told to one control as the mouse would tell it.
+fn click_on(control: HWND) {
+    for message in [WM_LBUTTONDOWN, WM_LBUTTONUP] {
+        // SAFETY: posting two numbers to a window. The place is inside any control of ours.
+        unsafe { PostMessageW(control, message, 0, (10 << 16) | 10) };
+        wait(20);
+    }
+}
+
+/// Follows the dot's screens to "Now try" again and shows a double click there, three times.
+fn double_click(report: &mut Report, program: &Program, data: &Path) {
+    let click = |id: i32| {
+        // SAFETY: looks one of our controls up, and clicks it.
+        unsafe { PostMessageW(GetDlgItem(program.window, id), BM_CLICK, 0, 0) };
+        wait(300);
+    };
+    click(102); // Follow the dot again
+    click(200); // Start
+    wait(23_000);
+    // The mouse lay still, so the dot waited: the hand moves until it is done.
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_secs(22) {
+        let x = (began.elapsed().as_millis() / 200 % 2) as i32 * 2 - 1;
+        mouse(MOUSEEVENTF_MOVE, x * 3, 0);
+        wait(16);
+    }
+    click(202); // Next
+    // SAFETY: looks one of our controls up.
+    let button = unsafe { GetDlgItem(program.window, 213) };
+    click_on(button); // "I double-click"
+    wait(1200);
+    for _ in 0..3 {
+        click_on(button);
+        wait(100);
+        click_on(button);
+        wait(1200);
+    }
+    let text = text_of(program.window, 213);
+    let saved = fs::read_to_string(data.join("calm-pointer").join("settings.txt")).unwrap_or_default();
+    let shown = calm::Config::read(&saved).double_ms;
+    report.check(
+        shown.is_some_and(|ms| (60..=250).contains(&ms)) && text.contains("get through"),
+        "three double clicks are learnt",
+        format!("{shown:?} ms, '{text}'"),
+    );
+    click(203); // Back
+    click(203); // Back
 }
 
 /// The text of one of the program's controls, by its number.
@@ -501,6 +568,24 @@ fn controls(report: &mut Report, exe: &Path, data: &Path) -> Option<()> {
     report.check(line.ends_with("F10"), "the main screen names the key that works", format!("'{line}'"));
     // SAFETY: matches the call above.
     unsafe { UnregisterHotKey(null_mut(), 9) };
+    // Choosing without a keyboard shortcut: one of the large buttons.
+    // SAFETY: looks our controls up by number.
+    let click = |id: i32| unsafe {
+        PostMessageW(GetDlgItem(window, id), BM_CLICK, 0, 0);
+        wait(300);
+    };
+    click(107); // Change the key
+    click(231); // Scroll Lock
+    click(220); // Done
+    let line = text_of(window, 12);
+    report.check(
+        line.ends_with("Scroll Lock") && saved().key == u32::from(VK_SCROLL),
+        "a large button chooses the key",
+        format!("'{line}'"),
+    );
+    // SAFETY: puts the keyboard back on the big button, where what follows begins.
+    unsafe { SetForegroundWindow(window) };
+    wait(300);
 
     // The focus is on the big button: then less calm, the slider, more calm, follow again.
     for _ in 0..3 {

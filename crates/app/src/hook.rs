@@ -7,6 +7,7 @@
 use calm::{Bounds, Button, Calm, Input, Settings, Verdict};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -45,6 +46,20 @@ struct State {
     main: HWND,
     #[cfg(feature = "test-hooks")]
     times: Times,
+}
+
+/// Where the hand alone would have the pointer, for the "Now try" screen to draw. Two numbers in one, so that they are
+/// always read together.
+static HAND: AtomicU64 = AtomicU64::new(0);
+
+fn tell_hand((x, y): (i32, i32)) {
+    HAND.store(u64::from(x as u32) << 32 | u64::from(y as u32), Relaxed);
+}
+
+/// As of the mouse's last movement with the calm on.
+pub fn hand() -> (i32, i32) {
+    let both = HAND.load(Relaxed);
+    ((both >> 32) as u32 as i32, both as u32 as i32)
 }
 
 thread_local! {
@@ -102,6 +117,7 @@ fn run(settings: Settings, main: HWND, ready: mpsc::Sender<Option<u32>>) {
 
         let now = Instant::now();
         let mut calm = Calm::new(settings, cursor(), 0);
+        tell_hand(cursor());
         calm.set_bounds(screens());
         let hook = set_hook();
         if hook.is_null() {
@@ -157,6 +173,7 @@ fn run(settings: Settings, main: HWND, ready: mpsc::Sender<Option<u32>>) {
                             s.on = msg.wParam != 0;
                             let (pointer, now) = (cursor(), s.now());
                             s.calm.set_on(s.on && !s.aside, pointer, now);
+                            tell_hand(pointer);
                         }
                     }),
                     SET_SETTINGS => {
@@ -283,7 +300,9 @@ impl State {
                     return false;
                 }
                 self.calm.set_bounds(screens());
-                return match self.calm.event(Input::Move { dx, dy }, now) {
+                let verdict = self.calm.event(Input::Move { dx, dy }, now);
+                tell_hand(self.calm.hand());
+                return match verdict {
                     Verdict::Pass => false,
                     Verdict::Swallow => true,
                     Verdict::Place(x, y) => {

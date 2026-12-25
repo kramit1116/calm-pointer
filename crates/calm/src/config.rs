@@ -22,6 +22,10 @@ pub struct Config {
     pub sounds: bool,
     /// Whether second presses that come too soon are ignored.
     pub ignore_second: bool,
+    /// The time between the two presses of this person's own double click, if they have shown it: a second press is
+    /// never ignored when it comes that late. Kept apart from the measurement, so that following the dot again does not
+    /// lose it, and so that it can be forgotten.
+    pub double_ms: Option<u64>,
     /// Whether the dot has been followed (or setup skipped).
     pub set_up: bool,
 }
@@ -35,6 +39,7 @@ impl Default for Config {
             language: None,
             sounds: true,
             ignore_second: true,
+            double_ms: None,
             set_up: false,
         }
     }
@@ -43,11 +48,12 @@ impl Default for Config {
 impl Config {
     /// The settings the filter is to use now. `double_ms` is the longest the system allows between the two presses of
     /// a double click: the pointer stays that long, and a little more.
-    pub fn filter(&self, double_ms: u64) -> Settings {
+    pub fn filter(&self, system_double_ms: u64) -> Settings {
+        let settings = self.double_ms.map_or(self.settings, |gap| self.settings.allow_double(gap));
         Settings {
-            hold_ms: self.hold_ms.unwrap_or_else(|| (double_ms + 100).clamp(500, 5000)),
-            bounce_ms: if self.ignore_second { self.settings.bounce_ms } else { 0 },
-            ..self.settings
+            hold_ms: self.hold_ms.unwrap_or_else(|| (system_double_ms + 100).clamp(500, 5000)),
+            bounce_ms: if self.ignore_second { settings.bounce_ms } else { 0 },
+            ..settings
         }
     }
 
@@ -60,10 +66,11 @@ impl Config {
             Some(Language::Hindi) => "hi",
         };
         let hold = self.hold_ms.map_or_else(|| "auto".to_string(), |ms| ms.to_string());
+        let double = self.double_ms.map_or_else(|| "none".to_string(), |ms| ms.to_string());
         // Writing into a String cannot fail.
         let _ = write!(
             text,
-            "beat_ms = {:.1}\nsize_px = {:.1}\nlevel = {}\nhold_ms = {}\nbounce_ms = {}\nkey = {}\nlanguage = {}\nsounds = {}\nignore_second = {}\nset_up = {}\n",
+            "beat_ms = {:.1}\nsize_px = {:.1}\nlevel = {}\nhold_ms = {}\nbounce_ms = {}\nkey = {}\nlanguage = {}\nsounds = {}\nignore_second = {}\ndouble_ms = {}\nset_up = {}\n",
             s.beat_ms,
             s.size_px,
             s.level,
@@ -73,6 +80,7 @@ impl Config {
             language,
             self.sounds,
             self.ignore_second,
+            double,
             self.set_up
         );
         text
@@ -104,6 +112,7 @@ impl Config {
                 }
                 "sounds" => c.sounds = yes.unwrap_or(c.sounds),
                 "ignore_second" => c.ignore_second = yes.unwrap_or(c.ignore_second),
+                "double_ms" => c.double_ms = number.map(|v| v.min(1000.0) as u64),
                 "set_up" => c.set_up = yes.unwrap_or(c.set_up),
                 _ => {}
             }
@@ -125,6 +134,7 @@ mod tests {
             language: Some(Language::Hindi),
             sounds: false,
             ignore_second: false,
+            double_ms: Some(140),
             set_up: true,
         };
         assert_eq!(Config::read(&c.write()), c);
@@ -139,6 +149,14 @@ mod tests {
         assert_eq!(c.key, 0x13);
         assert!(c.sounds);
         assert_eq!(Config::read(""), Config::default());
+    }
+
+    #[test]
+    fn a_shown_double_click_gets_through_until_it_is_forgotten() {
+        let mut c = Config::read("bounce_ms = 120\ndouble_ms = 100");
+        assert_eq!(c.filter(500).bounce_ms, 70);
+        c.double_ms = None;
+        assert_eq!(c.filter(500).bounce_ms, 120);
     }
 
     #[test]

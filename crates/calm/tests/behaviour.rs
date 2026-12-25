@@ -307,3 +307,18 @@ fn the_timer_does_not_move_the_pointer_under_a_mouse_that_is_sending() {
     }
     assert!(matches!(d.calm.event(Input::Tick, d.now + 40), Verdict::Place(..)));
 }
+
+/// What "Now try" draws: the hand goes on moving while the pointer stands.
+#[test]
+fn the_hand_is_still_known_while_the_pointer_stands() {
+    let mut desk = Desk::new(Settings::default());
+    desk.shake(500.0, 500.0, 2000);
+    let (mut hand, mut pointer) = (vec![], vec![]);
+    for _ in 0..125 {
+        pointer.extend(desk.shake(500.0, 500.0, 8));
+        hand.push(desk.calm.hand().0);
+    }
+    let spread = |v: Vec<i32>| v.iter().max().unwrap() - v.iter().min().unwrap();
+    assert!(spread(hand) >= 14, "the hand shakes 16 px");
+    assert!(spread(pointer.iter().map(|p| p.0).collect()) <= 1);
+}
