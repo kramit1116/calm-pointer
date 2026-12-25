@@ -1,13 +1,8 @@
 # Progress
 
 - Done: milestone 1; milestone 2 confirmed on real Windows (run 51549554081, `results/windows.txt`); milestones 3 and 4 work under Wine.
-- Run 51624046789 (2026-12-24, `429d816`): hook checks and released-file checks green, pictures good (now in
-  `docs/screens.png`). Failed only on the Narrator check: every control came back as a "pane" because the script had not
-  registered .NET's client-side providers (fixed, not yet run). Its lint step also passed though clippy had failed
-  (PowerShell kept only the last exit code): the step now runs in bash, and the clippy finding is fixed.
-- Run 51692363074 (2026-12-25, `7b8a4a1`): every check green but Narrator, where PowerShell's call that loads the control
-  providers crashed. The check is now `drive --names` in Rust (compiles for Windows, not yet run). Expect "PASS Narrator";
-  green -> done review. This is the second and last push of 2026-12-25.
+- Run 51694533808 (2026-12-25, `e53d63a`): every check green, PASS Narrator among them; results in `results/windows.txt`. Its
+  fourteen pictures (`SHOT` lines in the job log, English and Hindi) were looked at: nothing cut or overlapping. Next: review.
 - Not yet checked: high contrast, the tray menu, the window on a small screen at large scaling (arithmetic only).
 - Never tried by a person.
 - To run Windows programs in the session: `rustup target add x86_64-pc-windows-gnu; apt-get update; apt-get install -y gcc-mingw-w64-x86-64 wine64 wine xvfb`,

@@ -59,8 +59,9 @@ Pointer at rest while the hand goes on shaking, 5 times a second, 20 pixels to e
 With no tremor at all the same button takes 1.8 s without the program and 1.9 s with it.
 
 On GitHub's Windows machine ([`results/windows.txt`](results/windows.txt)): a hand swinging 16 px left the pointer within 0 px; no processor time while the
-mouse rested; less than 1% of one core while moving; the hook took under 0.2 ms in 60,596 of 60,597 calls; killed with a button held, the next movement was
-whole and the button came up.
+mouse rested; less than 1% of one core while moving; the hook took under 0.2 ms in all 60,429 calls; killed with a button held, the next movement was
+whole and the button came up. Windows' accessibility service was told a name for each of the main window's ten
+controls (nobody has yet listened to it with Narrator).
 
 ## How it works
 
