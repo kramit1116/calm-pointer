@@ -5,8 +5,9 @@
   `docs/screens.png`). Failed only on the Narrator check: every control came back as a "pane" because the script had not
   registered .NET's client-side providers (fixed, not yet run). Its lint step also passed though clippy had failed
   (PowerShell kept only the last exit code): the step now runs in bash, and the clippy finding is fixed.
-- Next, on or after 2026-12-25 00:00 UTC: `git push origin claude/build:claude/ci`; expect green with "PASS Narrator".
-  If controls are still panes, the `UIA` lines now print each id: decide from them. Then done -> review.
+- Run 51692363074 (2026-12-25, `7b8a4a1`): every check green but Narrator, where PowerShell's call that loads the control
+  providers crashed. The check is now `drive --names` in Rust (compiles for Windows, not yet run). Expect "PASS Narrator";
+  green -> done review. This is the second and last push of 2026-12-25.
 - Not yet checked: high contrast, the tray menu, the window on a small screen at large scaling (arithmetic only).
 - Never tried by a person.
 - To run Windows programs in the session: `rustup target add x86_64-pc-windows-gnu; apt-get update; apt-get install -y gcc-mingw-w64-x86-64 wine64 wine xvfb`,

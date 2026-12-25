@@ -1,8 +1,8 @@
 # For the Windows runner: what Narrator would be told of the main window, and pictures of every screen.
 # Pictures are written into the log as base64, because that is what can be read back afterwards.
-# Run it with Windows PowerShell (5.1): its UI Automation tells buttons from panes, PowerShell 7's does not.
-param([string]$Exe = ".\calm-pointer-test.exe")
+param([string]$Exe = ".\calm-pointer-test.exe", [string]$Drive = "target\release\drive.exe")
 $ErrorActionPreference = "Stop"
+$Drive = (Resolve-Path $Drive).Path
 $Exe = (Resolve-Path $Exe).Path
 $work = Join-Path $env:TEMP "calm-look"
 Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
@@ -11,36 +11,14 @@ $env:APPDATA = "$work\data"
 $failed = $false
 
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
-Add-Type -AssemblyName UIAutomationClient, UIAutomationClientsideProviders, UIAutomationTypes, System.Drawing
-# A script is not a program that .NET loads these for by itself. Without them every Windows control is a "pane".
-[System.Windows.Automation.ClientSettings]::RegisterClientSideProviders(
-  [UIAutomationClientsideProviders.UIAutomationClientSideProviders]::ClientSideProviderDescriptionTable)
+Add-Type -AssemblyName System.Drawing
 Set-Content "$work\data\calm-pointer\settings.txt" "set_up = true"
 $env:CALM_SCALE = "1.0"
 $p = Start-Process $Exe -PassThru
 Start-Sleep -Seconds 3
-$root = [System.Windows.Automation.AutomationElement]::RootElement
-$byProcess = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $p.Id)
-$window = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $byProcess)
-if ($null -eq $window) { Write-Host "FAIL Narrator: no window found"; $failed = $true }
-else {
-  $all = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-  $judged = 0
-  foreach ($e in $all) {
-    $c = $e.Current
-    $kind = $c.ControlType.ProgrammaticName -replace "ControlType.", ""
-    $r = $c.BoundingRectangle
-    Write-Host ("UIA {0,-12} id {1,-4} {2,4} x {3,-4} {4}" -f $kind, $c.AutomationId, $r.Width, $r.Height, $c.Name)
-    if ($kind -in "Button", "CheckBox", "RadioButton", "Slider" -and $c.AutomationId -match "^1\d\d$") {
-      $judged++
-      if ([string]::IsNullOrWhiteSpace($c.Name)) { Write-Host "FAIL Narrator: a $kind has no name"; $failed = $true }
-      if ($r.Height -lt 48) { Write-Host "FAIL size: '$($c.Name)' is $($r.Height) px high"; $failed = $true }
-    }
-  }
-  # Toggle, slider, again, two tick boxes and sounds, two languages, key, close.
-  if ($judged -lt 10) { Write-Host "FAIL Narrator: only $judged controls could be told apart"; $failed = $true }
-  if (-not $failed) { Write-Host "PASS Narrator: all $judged controls of the main window have a name and are 48 px or more" }
-}
+# What Narrator is told is asked by the checking program, which speaks to Windows' accessibility service itself.
+& $Drive --names $p.Id
+if ($LASTEXITCODE -ne 0) { $failed = $true }
 Stop-Process -Id $p.Id -Force
 # Only one copy runs at a time: the next must not find this one still there.
 Wait-Process -Id $p.Id -ErrorAction SilentlyContinue
