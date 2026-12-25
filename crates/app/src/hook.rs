@@ -10,11 +10,13 @@ use std::ptr::{null, null_mut};
 use std::sync::mpsc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
-use windows_sys::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{
-    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CancelWaitableTimer, CreateWaitableTimerExW, GetCurrentThread,
-    GetCurrentThreadId, INFINITE, SetThreadPriority, SetWaitableTimer, THREAD_PRIORITY_HIGHEST, TIMER_ALL_ACCESS,
+    CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, CancelWaitableTimer, CreateWaitableTimerExW, GetCurrentProcess,
+    GetCurrentThread, GetCurrentThreadId, INFINITE, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
+    SetThreadPriority, SetWaitableTimer, THREAD_PRIORITY_HIGHEST, TIMER_ALL_ACCESS,
 };
 use windows_sys::Win32::UI::Input::{
     GetRawInputData, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RegisterRawInputDevices,
@@ -405,6 +407,11 @@ fn watch() {
             return;
         }
         s.unheard_since = None;
+        // Over a window run as administrator Windows shows the mouse to no one below it. That is not a lost hook,
+        // and nothing to tell the person about each time they open Task Manager.
+        if in_front_is_above_us() {
+            return;
+        }
         s.failures += 1;
         // SAFETY: the old handle may already be dead, which unhooking reports and no more.
         unsafe {
@@ -417,6 +424,39 @@ fn watch() {
         let (pointer, now) = (cursor(), s.now());
         s.calm.reset(pointer, now);
     });
+}
+
+/// Whether the window in front belongs to a program with more rights than ours.
+fn in_front_is_above_us() -> bool {
+    // SAFETY: handles are closed once asked; every structure is ours and of the size stated.
+    unsafe {
+        let mut id = 0;
+        let front = GetForegroundWindow();
+        if front.is_null() || GetWindowThreadProcessId(front, &mut id) == 0 {
+            return false;
+        }
+        // `None`: not even allowed to ask, which only happens looking upwards.
+        let elevated = |process: HANDLE| -> Option<bool> {
+            let mut token: HANDLE = null_mut();
+            if process.is_null() || OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
+                return None;
+            }
+            let (mut answer, mut got) = (TOKEN_ELEVATION { TokenIsElevated: 0 }, 0);
+            let size = size_of::<TOKEN_ELEVATION>() as u32;
+            let ok = GetTokenInformation(token, TokenElevation, (&raw mut answer).cast(), size, &mut got);
+            CloseHandle(token);
+            (ok != 0).then_some(answer.TokenIsElevated != 0)
+        };
+        if elevated(GetCurrentProcess()) == Some(true) {
+            return false;
+        }
+        let theirs = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, id);
+        let above = elevated(theirs) != Some(false);
+        if !theirs.is_null() {
+            CloseHandle(theirs);
+        }
+        above
+    }
 }
 
 /// How long the hook takes, counted without allocation. Only for the checks.
