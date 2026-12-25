@@ -187,9 +187,48 @@ pub fn follow(hz: f64, amp: f64, seed: u64) -> Option<Shake> {
 /// What setup would arrive at for this hand: measured by the dot, the slider where it is put.
 pub fn after_setup(hz: f64, amp: f64, level: u8) -> Settings {
     match follow(hz, amp, 31) {
-        Some(s) => Settings { beat_ms: 1000.0 / s.beat_hz, size_px: s.size_px, level, ..Settings::default() },
+        Some(s) => Settings { level, ..Settings::default().suggested(Some(s)) },
         None => Settings { level: 0, ..Settings::default() },
     }
+}
+
+/// Following the dot with shaking that has no beat: forty waves between `low` and `high` a second, `px` root mean
+/// square each way, with the eye's own slow mistakes in it.
+pub fn uneven_errors(low: f64, high: f64, px: f64, seconds: f64, seed: u64) -> Vec<Point> {
+    let r = &mut Rng::new(seed);
+    let waves: [Vec<(f64, f64)>; 2] =
+        std::array::from_fn(|_| (0..40).map(|_| (low + (high - low) * r.f(), r.f() * std::f64::consts::TAU)).collect());
+    let size = px * (2.0f64 / 40.0).sqrt();
+    follow_errors(5.0, 0.0, seconds, seed + 999)
+        .iter()
+        .enumerate()
+        .map(|(i, slow)| {
+            let t = i as f64 * DT;
+            std::array::from_fn(|axis| {
+                let shake: f64 = waves[axis].iter().map(|(hz, p)| (std::f64::consts::TAU * hz * t + p).sin()).sum();
+                (slow[axis] + size * shake).round()
+            })
+        })
+        .collect()
+}
+
+/// Shaking of the pointer as a share of the hand's, for a hand that shakes without a beat.
+pub fn uneven_rest(way: &mut dyn Way, low: f64, high: f64, px: f64, seed: u64) -> f64 {
+    let hand = uneven_errors(low, high, px, 14.0, seed);
+    let mut run = Run { way, now: 0 };
+    let pointer: Vec<Point> = hand
+        .iter()
+        .map(|&p| {
+            let q = run.step(p);
+            [f64::from(q[0]), f64::from(q[1])]
+        })
+        .collect();
+    let spread = |v: &[Point]| {
+        let n = v.len() as f64;
+        let m = v.iter().fold([0.0; 2], |s, q| [s[0] + q[0] / n, s[1] + q[1] / n]);
+        (v.iter().map(|q| (q[0] - m[0]).powi(2) + (q[1] - m[1]).powi(2)).sum::<f64>() / n).sqrt()
+    };
+    spread(&pointer[250..]) / spread(&hand[250..])
 }
 
 /// The end of a 400 px sweep: how far the pointer goes past the spot, and how far it goes backwards on the way (the

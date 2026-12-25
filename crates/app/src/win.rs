@@ -1,8 +1,8 @@
 //! The program around the hook: one instance, the message loop, the on/off key and the tray.
 
 use crate::strings::{key_name, words};
-use crate::{hook, screens, store};
-use calm::{Config, Language};
+use crate::{hook, screens, startup, store};
+use calm::{Config, Language, Settings};
 use std::cell::RefCell;
 use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
@@ -19,7 +19,9 @@ use windows_sys::Win32::UI::Controls::{
     ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
 };
 use windows_sys::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetFocus, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+    GetDoubleClickTime, GetFocus, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey,
+};
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
@@ -31,6 +33,8 @@ const SHOW: u32 = WM_APP + 21;
 /// For the checks: passed on to the hook thread.
 const DROP_HOOK: u32 = WM_APP + 22;
 const TRAY: u32 = WM_APP + 23;
+/// The window was brought to the front, or left it. Acted on after Windows has finished doing so.
+const ACTIVATED: u32 = WM_APP + 25;
 const TOGGLE: i32 = 1;
 /// The icon's number among the program's resources (see build.rs).
 const ICON: *const u16 = std::ptr::without_provenance(1);
@@ -44,6 +48,8 @@ pub struct App {
     pub window: HWND,
     pub config: Config,
     pub on: bool,
+    /// Whether the on/off key is ours. No screen names a key that is not.
+    pub has_key: bool,
     pub hook: hook::Hook,
     pub ui: screens::Ui,
 }
@@ -70,6 +76,16 @@ impl App {
         })
     }
 
+    /// The settings the filter is to run on now.
+    pub fn filter(&self) -> Settings {
+        let mut settings = self.config.filter(double_click_ms());
+        // While the person shows how they double-click, both presses have to arrive.
+        if self.ui.screen == screens::Screen::Try {
+            settings.bounce_ms = 0;
+        }
+        settings
+    }
+
     pub fn save(&self) {
         // A file that cannot be written is no reason to stop calming the pointer.
         let _ = store::save(&self.config);
@@ -82,6 +98,11 @@ impl App {
             self.hook.post(hook::SET_ON, usize::from(on));
         }
     }
+}
+
+fn double_click_ms() -> u64 {
+    // SAFETY: reads a number Windows keeps at hand.
+    u64::from(unsafe { GetDoubleClickTime() })
 }
 
 /// Two soft notes, rising for on and falling for off. They are made once and kept: Windows plays from our memory.
@@ -140,9 +161,10 @@ fn tray(what: u32) {
 }
 
 fn tray_menu(window: HWND) {
-    let Some((on, language, key)) = with(|a| (a.on, a.language(), a.config.key)) else { return };
+    let Some((on, language, key)) = with(|a| (a.on, a.language(), a.has_key.then_some(a.config.key))) else { return };
     let w = words(language);
-    let switch = format!("{}\t{}", if on { w.switch_off } else { w.switch_on }, key_name(key).unwrap_or_default());
+    let switch =
+        format!("{}\t{}", if on { w.switch_off } else { w.switch_on }, key.and_then(key_name).unwrap_or_default());
     // SAFETY: the menu is made, shown and destroyed here; the strings live across the calls.
     unsafe {
         let menu = CreatePopupMenu();
@@ -226,18 +248,22 @@ pub fn run() {
         }
 
         let config = store::load();
-        let Some(hook) = hook::Hook::start(config.filter(), window) else {
+        let Some(hook) = hook::Hook::start(config.filter(double_click_ms()), window) else {
             let language = config.language.unwrap_or_default();
             complain(window, words(language).refused, words(language).title);
             return;
         };
         APP.with_borrow_mut(|a| {
-            *a = Some(App { window, config, on: true, hook, ui: screens::Ui::default() });
+            *a = Some(App { window, config, on: true, has_key: false, hook, ui: screens::Ui::default() });
         });
-        let has_key = take_key(window, config.key);
+        // A file that asks for a key no longer offered counts as a key that cannot be had.
+        let has_key = key_name(config.key).is_some() && take_key(window, config.key);
+        with(|a| a.has_key = has_key);
+        startup::refresh();
         tray(NIM_ADD);
         screens::start(window, config.set_up && has_key, has_key);
-        if !hidden || !config.set_up {
+        // Started out of sight, it still shows itself if there is something the person has to know.
+        if !hidden || !config.set_up || !has_key {
             show(window);
         }
         // Explorer tells every program when it has made the tray anew.
@@ -251,9 +277,12 @@ pub fn run() {
             if msg.message == remade {
                 tray(NIM_ADD);
             }
-            if msg.message == WM_KEYDOWN && screens::key_pressed(msg.wParam as u32) {
+            // F10 arrives as a "system" key. With Alt held (bit 29) it is someone's shortcut and left alone.
+            let pressed = msg.message == WM_KEYDOWN || msg.message == WM_SYSKEYDOWN && msg.lParam & (1 << 29) == 0;
+            if pressed && screens::key_pressed(msg.wParam as u32) {
                 continue;
             }
+            screens::mouse_seen(&msg);
             // Gives Tab, the arrows and Esc their usual meaning among the controls.
             if IsDialogMessageW(window, &msg) != 0 {
                 continue;
@@ -345,7 +374,17 @@ unsafe extern "system" fn window_proc(window: HWND, message: u32, w: WPARAM, l: 
                 }
                 0
             }
+            WM_ACTIVATE => {
+                PostMessageW(window, ACTIVATED, w & 0xFFFF, 0);
+                DefWindowProcW(window, message, w, l)
+            }
+            ACTIVATED => {
+                screens::activated(w != 0);
+                0
+            }
             WM_SYSCOLORCHANGE | WM_SETTINGCHANGE => {
+                // The double-click time may be what changed.
+                with(|a| a.hook.set_settings(a.filter()));
                 InvalidateRect(window, null(), 1);
                 0
             }

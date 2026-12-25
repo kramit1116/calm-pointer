@@ -1,7 +1,7 @@
 //! Writes the measurements: `cargo run --release -p sim > results/calm.txt`
 
 use calm::Settings;
-use sim::trial::{Hit, after_setup, follow, late, reach, rest};
+use sim::trial::{Hit, after_setup, follow, late, reach, rest, uneven_errors, uneven_rest};
 use sim::ways::{Mean, Nothing, OneEuro, Other, Ours, Way};
 use std::thread;
 
@@ -159,15 +159,47 @@ fn main() {
             println!("{:<14} {:>8}% {:>16} {:>16} {:>9}", "no tremor", (200 - found.len()) / 2, "-", "-", "-");
             continue;
         }
-        let mut off: Vec<f64> = found.iter().map(|f| (f.beat_hz - hz).abs()).collect();
+        let beats: Vec<_> = found.iter().filter_map(|f| f.beat_hz.map(|b| (b, f.size_px))).collect();
+        let mut off: Vec<f64> = beats.iter().map(|f| (f.0 - hz).abs()).collect();
         off.sort_by(f64::total_cmp);
         println!(
             "{:<14} {:>8}% {:>16.2} {:>16.2} {:>6.1} px",
             format!("{hz} Hz {amp} px"),
-            (200 - found.len()) / 2,
+            (200 - beats.len()) / 2,
             off[off.len() / 2],
             off[off.len() * 99 / 100],
-            found.iter().map(|f| f.size_px).sum::<f64>() / found.len() as f64,
+            beats.iter().map(|f| f.1).sum::<f64>() / beats.len() as f64,
         );
+    }
+    uneven();
+}
+
+/// Hands that shake without a beat, where the calm can do much less.
+fn uneven() {
+    println!(
+        "\n== Shaking without a beat (forty waves of random phase), 40 hands of each kind. Left: at rest, as setup leaves it"
+    );
+    println!(
+        "{:<18} {:>12} {:>12} {:>6} {:>18}",
+        "true", "called steady", "given a beat", "left", "left, without setup"
+    );
+    for (low, high) in [(2.0, 8.0), (1.0, 4.0), (0.5, 3.0)] {
+        for px in [8.0, 20.0] {
+            let (mut steady, mut beats, mut left, mut plain) = (0, 0, 0.0, 0.0);
+            for i in 0..40 {
+                let shake = calm::measure(&uneven_errors(low, high, px, 20.0, 100 + i));
+                steady += u32::from(shake.is_none());
+                beats += u32::from(shake.is_some_and(|s| s.beat_hz.is_some()));
+                let set = Settings::default().suggested(shake);
+                left += uneven_rest(&mut Ours::new(set), low, high, px, 300 + i) / 40.0;
+                plain += uneven_rest(&mut Ours::new(Settings::default()), low, high, px, 300 + i) / 40.0;
+            }
+            println!(
+                "{:<18} {steady:>12} {beats:>12} {:>5.0}% {:>17.0}%",
+                format!("{low}-{high} Hz {px} px"),
+                left * 100.0,
+                plain * 100.0
+            );
+        }
     }
 }

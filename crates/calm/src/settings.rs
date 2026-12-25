@@ -1,4 +1,4 @@
-use crate::Point;
+use crate::{Point, Shake};
 
 /// The filter looks at the hand this often, whatever the mouse sends.
 pub const TICK_MS: u64 = 8;
@@ -20,14 +20,18 @@ pub struct Settings {
 
 impl Settings {
     pub const MAX_LEVEL: u8 = 10;
+    /// The wait for a second press when nothing better is known.
+    pub const BOUNCE_MS: u64 = 80;
     /// Where the slider stands after following the dot.
     pub const SUGGESTED_LEVEL: u8 = 6;
+    /// Where it stands for shaking without a beat, which the calm can do less against.
+    pub const UNEVEN_LEVEL: u8 = 8;
 }
 
 impl Default for Settings {
     /// What is used when setup is skipped: 5 beats a second, a middling size.
     fn default() -> Self {
-        Self { beat_ms: 200.0, size_px: 8.0, level: Self::SUGGESTED_LEVEL, hold_ms: 500, bounce_ms: 80 }
+        Self { beat_ms: 200.0, size_px: 8.0, level: Self::SUGGESTED_LEVEL, hold_ms: 500, bounce_ms: Self::BOUNCE_MS }
     }
 }
 
@@ -47,6 +51,30 @@ pub struct Tuning {
 }
 
 impl Settings {
+    /// What following the dot leads to. `hold_ms` and `bounce_ms` are not the dot's to say.
+    pub fn suggested(self, shake: Option<Shake>) -> Self {
+        let Some(shake) = shake else {
+            // A steady hand: only the hold while clicking.
+            return Self { level: 0, bounce_ms: Self::BOUNCE_MS, ..self };
+        };
+        let (beat_ms, level) = match shake.beat_hz {
+            Some(hz) => (1000.0 / hz, Self::SUGGESTED_LEVEL),
+            None => (Self::default().beat_ms, Self::UNEVEN_LEVEL),
+        };
+        // A finger that beats with the hand presses again half a beat after it let go. Without a beat there is nothing
+        // to go by.
+        let bounce_ms = match shake.beat_hz {
+            Some(_) => ((0.5 * beat_ms + 20.0).round() as u64).clamp(Self::BOUNCE_MS, 180),
+            None => Self::BOUNCE_MS,
+        };
+        Self { beat_ms, size_px: shake.size_px, level, bounce_ms, ..self }
+    }
+
+    /// The person clicked twice on purpose, `gap_ms` between letting go and pressing again: never ignore that.
+    pub fn allow_double(self, gap_ms: u64) -> Self {
+        Self { bounce_ms: self.bounce_ms.min(gap_ms.saturating_sub(30)), ..self }
+    }
+
     pub fn tuning(&self) -> Tuning {
         let level = f64::from(self.level.min(Self::MAX_LEVEL));
         let beat_ms = if self.beat_ms.is_finite() { self.beat_ms.clamp(70.0, 340.0) } else { 200.0 };

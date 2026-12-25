@@ -125,3 +125,12 @@ no tremor            97%                -                -         -
 10.6 Hz 3 px         20%             0.27             0.81    2.9 px
 10.6 Hz 8 px          0%             0.26             0.83    6.8 px
 10.6 Hz 20 px         0%             0.27             0.83   16.7 px
+
+== Shaking without a beat (forty waves of random phase), 40 hands of each kind. Left: at rest, as setup leaves it
+true               called steady given a beat   left left, without setup
+2-8 Hz 8 px                   0           11    56%                58%
+2-8 Hz 20 px                  0           13    34%                39%
+1-4 Hz 8 px                   0           34    63%                72%
+1-4 Hz 20 px                  0           34    49%                62%
+0.5-3 Hz 8 px                 0            0    78%                81%
+0.5-3 Hz 20 px                0            0    74%                76%

@@ -428,8 +428,8 @@ fn set_up(report: &mut Report, exe: &Path, data: &Path) -> Option<()> {
     wait(500);
     key(VK_RETURN); // Next, after the threads
     wait(300);
-    // One, Two, the cross, the slider, Back, Next.
-    for _ in 0..5 {
+    // One, Two, the cross, less, the slider, more, the double click, Back, Next.
+    for _ in 0..8 {
         key(VK_TAB);
     }
     key(VK_RETURN);
@@ -443,6 +443,87 @@ fn set_up(report: &mut Report, exe: &Path, data: &Path) -> Option<()> {
         config.set_up && (185.0..=215.0).contains(&s.beat_ms) && (4.0..=14.0).contains(&s.size_px) && s.level == 6,
         "set up by keyboard alone; the dot finds a 5 Hz, 9 px shake",
         format!("set up {}, beat {:.0} ms, size {:.1} px, slider {}", config.set_up, s.beat_ms, s.size_px, s.level),
+    );
+    program.quit();
+    Some(())
+}
+
+/// The text of one of the program's controls, by its number.
+fn text_of(window: HWND, id: i32) -> String {
+    let mut buffer = [0u16; 512];
+    // SAFETY: Windows writes at most as many letters as the buffer holds.
+    let n = unsafe { GetDlgItemTextW(window, id, buffer.as_mut_ptr(), buffer.len() as i32) };
+    String::from_utf16_lossy(&buffer[..n as usize])
+}
+
+/// The controls a person must be able to rely on: the key, the slider's ends, and going back without losing anything.
+fn controls(report: &mut Report, exe: &Path, data: &Path) -> Option<()> {
+    let data = data.join("controls");
+    let folder = data.join("calm-pointer");
+    fs::create_dir_all(&folder).ok()?;
+    let file = folder.join("settings.txt");
+    fs::write(&file, "set_up = true\nbeat_ms = 180\nsize_px = 22\nlevel = 9\n").ok()?;
+    let saved = || calm::Config::read(&fs::read_to_string(&file).unwrap_or_default());
+
+    // Another program holds the key: started out of sight, ours must still show itself and say so.
+    // SAFETY: a key registered for this thread, given back below.
+    let held = unsafe { RegisterHotKey(null_mut(), 9, 0, u32::from(VK_PAUSE)) } != 0;
+    let program = launch(exe, &data, &["--hidden"])?;
+    let window = program.window;
+    // SAFETY: questions about the program's window.
+    let seen = unsafe { IsWindowVisible(window) } != 0;
+    let note = text_of(window, 16);
+    report.check(
+        held && seen && note.contains("Another program"),
+        "a key held elsewhere is said at once",
+        format!("window shown {seen}, note '{note}'"),
+    );
+    // SAFETY: as above.
+    unsafe { SetForegroundWindow(window) };
+    wait(300);
+    key(VK_RETURN); // Done, with no key to have
+    wait(300);
+    let still_asking = text_of(window, 16);
+    report.check(
+        still_asking.contains("Another program"),
+        "Done does not accept a key we cannot have",
+        format!("note '{still_asking}'"),
+    );
+    key(VK_HOME);
+    wait(200);
+    report.check(saved().key == u32::from(VK_PAUSE), "Home cannot become the key", format!("key {:#x}", saved().key));
+    key(VK_F10);
+    wait(200);
+    report.check(saved().key == u32::from(VK_F10), "F10 can become the key", format!("key {:#x}", saved().key));
+    key(VK_RETURN); // Done
+    wait(300);
+    let line = text_of(window, 12);
+    report.check(line.ends_with("F10"), "the main screen names the key that works", format!("'{line}'"));
+    // SAFETY: matches the call above.
+    unsafe { UnregisterHotKey(null_mut(), 9) };
+
+    // The focus is on the big button: then less calm, the slider, more calm, follow again.
+    for _ in 0..3 {
+        key(VK_TAB);
+    }
+    key(VK_RETURN);
+    wait(200);
+    report.check(
+        saved().settings.level == 10,
+        "the + button gives more calm",
+        format!("slider {}", saved().settings.level),
+    );
+    key(VK_TAB);
+    key(VK_RETURN); // Follow the dot again
+    wait(300);
+    key(VK_TAB);
+    key(VK_RETURN); // Back
+    wait(300);
+    let s = saved().settings;
+    report.check(
+        s.beat_ms == 180.0 && s.size_px == 22.0 && s.level == 10 && !text_of(window, 10).is_empty(),
+        "going back from a new setup keeps the old measurement",
+        format!("beat {}, size {}, slider {}", s.beat_ms, s.size_px, s.level),
     );
     program.quit();
     Some(())
@@ -487,7 +568,9 @@ pub fn run() -> ExitCode {
     let ran = if args.iter().any(|a| a == "--shipped") {
         shipped(&mut report, Path::new(exe), &data)
     } else {
-        set_up(&mut report, Path::new(exe), &data).and_then(|()| checks(&mut report, Path::new(exe), &data, minutes))
+        set_up(&mut report, Path::new(exe), &data)
+            .and_then(|()| controls(&mut report, Path::new(exe), &data))
+            .and_then(|()| checks(&mut report, Path::new(exe), &data, minutes))
     };
     if ran.is_none() {
         report.check(false, "the program starts", format!("{exe} showed no window"));

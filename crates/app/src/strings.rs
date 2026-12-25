@@ -9,8 +9,6 @@ pub struct Words {
     pub switch_on: &'static str,
     pub switch_off: &'static str,
     pub how_calm: &'static str,
-    pub less: &'static str,
-    pub more: &'static str,
     pub level: &'static str,
     pub follow_again: &'static str,
     pub ignore_second: &'static str,
@@ -49,6 +47,12 @@ pub struct Words {
     pub open: &'static str,
     pub refused: &'static str,
     pub lost: &'static str,
+    pub uneven: &'static str,
+    pub less_calm: &'static str,
+    pub more_calm: &'static str,
+    pub twice: &'static str,
+    pub twice_done: &'static str,
+    pub no_key: &'static str,
 }
 
 pub const ENGLISH: Words = Words {
@@ -58,8 +62,6 @@ pub const ENGLISH: Words = Words {
     switch_on: "Switch on",
     switch_off: "Switch off",
     how_calm: "How calm",
-    less: "less calm",
-    more: "more calm",
     level: "{} of 10",
     follow_again: "Follow the dot again",
     ignore_second: "Ignore accidental second clicks",
@@ -98,6 +100,12 @@ pub const ENGLISH: Words = Words {
     open: "Open",
     refused: "Windows did not let Calm Pointer reach the mouse.",
     lost: "Windows keeps taking the mouse away from Calm Pointer. Please start it again.",
+    uneven: "Your hand moves in its own way. The calm can take off a part of it. Try it, and move the slider.",
+    less_calm: "− less calm",
+    more_calm: "+ more calm",
+    twice: "Do you double-click? Press here twice, as you do.",
+    twice_done: "Both clicks came through. We will keep it so.",
+    no_key: "No key switches it on and off yet.",
 };
 
 pub const HINDI: Words = Words {
@@ -107,8 +115,6 @@ pub const HINDI: Words = Words {
     switch_on: "चालू करें",
     switch_off: "बंद करें",
     how_calm: "कितनी शांति",
-    less: "कम शांति",
-    more: "ज़्यादा शांति",
     level: "10 में से {}",
     follow_again: "बिंदु के पीछे फिर चलें",
     ignore_second: "ग़लती से हुए दूसरे क्लिक को न मानें",
@@ -147,6 +153,12 @@ pub const HINDI: Words = Words {
     open: "खोलें",
     refused: "Windows ने शांत पॉइंटर को माउस तक पहुँचने नहीं दिया।",
     lost: "Windows बार-बार माउस को शांत पॉइंटर से छीन रहा है। कृपया इसे दोबारा शुरू करें।",
+    uneven: "आपका हाथ अपने ढंग से चलता है। शांति उसका कुछ हिस्सा कम कर सकती है। आज़माइए, और स्लाइडर हिलाइए।",
+    less_calm: "− कम शांति",
+    more_calm: "+ ज़्यादा शांति",
+    twice: "क्या आप डबल-क्लिक करते हैं? यहाँ दो बार दबाएँ।",
+    twice_done: "दोनों क्लिक पहुँचे। इन्हें ऐसे ही माना जाएगा।",
+    no_key: "अभी कोई कुंजी इसे चालू-बंद नहीं करती।",
 };
 
 pub fn words(language: Language) -> &'static Words {
@@ -167,16 +179,11 @@ pub fn fill(text: &str, values: &[&str]) -> String {
     out
 }
 
-/// The keys that may switch on and off: none that is needed for typing or for moving about a window.
+/// The keys that may switch on and off. Whatever is chosen stops working in other programs, so none that is needed
+/// for typing, for moving about in a page or for opening a menu.
 pub fn key_name(vk: u32) -> Option<String> {
     Some(match vk {
         0x13 => "Pause".into(),
-        0x21 => "Page Up".into(),
-        0x22 => "Page Down".into(),
-        0x23 => "End".into(),
-        0x24 => "Home".into(),
-        0x2D => "Insert".into(),
-        0x5D => "Menu".into(),
         0x91 => "Scroll Lock".into(),
         0x70..=0x87 => format!("F{}", vk - 0x6F),
         _ => return None,
@@ -209,7 +216,8 @@ mod tests {
 
     #[test]
     fn typing_keys_cannot_be_taken() {
-        for vk in [0x41, 0x30, 0x20, 0x0D, 0x09, 0x1B, 0x08, 0x25] {
+        // Letters, digits, space, Enter, Tab, Esc, Backspace, the arrows, Page Up and Down, End, Home, Insert, Menu.
+        for vk in [0x41, 0x30, 0x20, 0x0D, 0x09, 0x1B, 0x08, 0x25, 0x21, 0x22, 0x23, 0x24, 0x2D, 0x5D] {
             assert_eq!(key_name(vk), None);
         }
         assert_eq!(key_name(0x77).as_deref(), Some("F8"));

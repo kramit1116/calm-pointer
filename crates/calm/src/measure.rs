@@ -6,17 +6,23 @@ use std::f64::consts::TAU;
 /// What was found.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Shake {
-    pub beat_hz: f64,
+    /// `None` if the hand shakes without a steady beat.
+    pub beat_hz: Option<f64>,
     pub size_px: f64,
 }
+
+/// Without a beat, the hand is called shaking when it strays this far from its own mean over [`UNEVEN_MS`]. A model
+/// of a steady hand following the dot strays about 4 px: its slow mistakes, which are not shaking.
+const UNEVEN_PX: f64 = 5.0;
+const UNEVEN_MS: f64 = 600.0;
 
 const WINDOW: usize = 512; // 4 s
 const LOW: f64 = 3.0;
 const HIGH: f64 = 13.0;
 const STEP: f64 = 0.05;
 
-/// `errors` is the hand's position minus the dot's, one every [`TICK_MS`]. `None` if there is no steady beat (or too
-/// little to judge by): then the pointer is only held while clicking.
+/// `errors` is the hand's position minus the dot's, one every [`TICK_MS`]. `None` if the hand is quite steady (or there
+/// is too little to judge by): then the pointer is only held while clicking.
 pub fn measure(errors: &[Point]) -> Option<Shake> {
     if errors.len() < 2 * WINDOW {
         return None;
@@ -59,7 +65,7 @@ pub fn measure(errors: &[Point]) -> Option<Shake> {
         0.0
     };
     let beat_hz = LOW + (best as f64 + shift) * STEP;
-    let size_px = size_at(errors, beat_hz);
+    let size_px = size_over(errors, 1000.0 / beat_hz);
     // A beat is a hill of its own: not the end of a slope at the edge of the range (slow mistakes in following make
     // one), and well above what surrounds it or above the spectrum as a whole.
     let around: Vec<f64> = (0..bins)
@@ -68,12 +74,16 @@ pub fn measure(errors: &[Point]) -> Option<Shake> {
         .collect();
     let above_around = peak * around.len() as f64 > 3.2 * around.iter().sum::<f64>();
     let stands = best > 0 && best + 1 < bins && (above_around || peak > 16.0 * usual);
-    (stands && size_px >= 1.2).then_some(Shake { beat_hz, size_px })
+    if stands && size_px >= 1.2 {
+        return Some(Shake { beat_hz: Some(beat_hz), size_px });
+    }
+    let size_px = size_over(errors, UNEVEN_MS);
+    (size_px >= UNEVEN_PX).then_some(Shake { beat_hz: None, size_px })
 }
 
-/// How far the hand strays from its own mean over one beat (root mean square).
-fn size_at(errors: &[Point], hz: f64) -> f64 {
-    let n = ((1000.0 / hz) / TICK_MS as f64).round().max(1.0) as usize;
+/// How far the hand strays from its own mean over `ms` (root mean square).
+fn size_over(errors: &[Point], ms: f64) -> f64 {
+    let n = (ms / TICK_MS as f64).round().max(1.0) as usize;
     let (mut total, mut count) = (0.0, 0u32);
     for part in errors.windows(n) {
         let mean = scale(part.iter().fold([0.0; 2], |s, &p| add(s, p)), 1.0 / n as f64);

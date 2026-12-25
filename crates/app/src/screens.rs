@@ -57,6 +57,9 @@ const ONE: i32 = 210;
 const TWO: i32 = 211;
 const CROSS: i32 = 212;
 const DONE: i32 = 220;
+const LESS: i32 = 110;
+const MORE: i32 = 111;
+const TWICE: i32 = 213;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Screen {
@@ -85,6 +88,8 @@ pub struct Ui {
     pub scale: f64,
     recorder: Option<Recorder>,
     key_first: bool,
+    /// When the last press on the double-click button was let go.
+    let_go: Option<u32>,
     pub result: Studied,
     /// For pictures: where the dot is when no one follows it.
     pub still_clock: u64,
@@ -144,6 +149,9 @@ pub fn start(window: HWND, set_up: bool, has_key: bool) {
     } else {
         Screen::Intro
     });
+    if !has_key && let Some(language) = with(|a| a.language()) {
+        set_text(KEY_NOTE, words(language).key_taken);
+    }
 }
 
 fn size(window: HWND) {
@@ -198,22 +206,70 @@ pub fn go(screen: Screen) {
         drop(recorder);
     }
     if before == Screen::Try && screen != Screen::Try {
-        with(|a| a.set_on(a.on));
+        with(|a| {
+            a.set_on(a.on);
+            a.hook.set_settings(a.filter());
+        });
     }
     if before == Screen::Key
         && screen != Screen::Key
         && let Some(key) = with(|a| a.config.key)
     {
-        win::take_key(window, key);
+        let has_key = key_name(key).is_some() && win::take_key(window, key);
+        with(|a| a.has_key = has_key);
     }
     match screen {
         Screen::Key => win::drop_key(window),
         Screen::Try => {
-            with(|a| a.hook.post(hook::SET_ON, 1));
+            with(|a| {
+                a.ui.let_go = None;
+                a.hook.set_settings(a.filter());
+                a.hook.post(hook::SET_ON, 1);
+            });
         }
         _ => {}
     }
     rebuild();
+}
+
+/// The window came to the front, or left it.
+pub fn activated(active: bool) {
+    let Some((window, screen, key)) = with(|a| (a.window, a.ui.screen, a.config.key)) else { return };
+    match screen {
+        // The key is let go of only while it is being asked for in front of the person.
+        Screen::Key if active => win::drop_key(window),
+        Screen::Key => {
+            let has_key = key_name(key).is_some() && win::take_key(window, key);
+            with(|a| a.has_key = has_key);
+        }
+        // Someone was called away: what the pointer does now is not their hand following the dot.
+        Screen::Follow if !active => go(Screen::Intro),
+        _ => {}
+    }
+}
+
+/// Watches the double-click button, to learn how quickly this person presses twice on purpose.
+pub fn mouse_seen(msg: &MSG) {
+    if !matches!(msg.message, WM_LBUTTONDOWN | WM_LBUTTONDBLCLK | WM_LBUTTONUP) || msg.hwnd != control(TWICE) {
+        return;
+    }
+    if msg.message == WM_LBUTTONUP {
+        with(|a| a.ui.let_go = Some(msg.time));
+        return;
+    }
+    let Some(Some(let_go)) = with(|a| a.ui.let_go.take()) else { return };
+    let gap = msg.time.wrapping_sub(let_go);
+    if gap > 1000 {
+        return;
+    }
+    let Some(language) = with(|a| {
+        a.config.settings = a.config.settings.allow_double(u64::from(gap));
+        a.save();
+        a.language()
+    }) else {
+        return;
+    };
+    set_text(TWICE, words(language).twice_done);
 }
 
 /// One screen's controls, being made.
@@ -265,12 +321,13 @@ impl Build<'_> {
         // SAFETY: our own control.
         unsafe { SendMessageW(h, BM_SETCHECK, usize::from(on), 0) };
     }
-    /// The slider with its name above and its ends named below. `y` is the name's line.
+    /// The slider with its name above and a large button at each end: its knob is small for a shaking hand.
     fn slider(&mut self, y: i32, level: u8) {
         let (w, body, small) = (self.w, self.body, self.small);
         self.text(0, w.how_calm, (24, y, 300, 28), body);
         let value = fill(w.level, &[&level.to_string()]);
         self.make("STATIC", LEVEL, &value, SS_RIGHT, (376, y, 240, 28), body);
+        self.button(LESS, w.less_calm, (24, y + 30, 150, 56));
         // The name must come just before the slider, for Narrator to say it.
         self.text(0, w.how_calm, (0, 0, 0, 0), small);
         let h = self.make(
@@ -278,19 +335,17 @@ impl Build<'_> {
             SLIDER,
             w.how_calm,
             WS_TABSTOP | TBS_NOTICKS | TBS_FIXEDLENGTH,
-            (16, y + 30, 608, 52),
+            (182, y + 32, 276, 52),
             body,
         );
         // SAFETY: messages to our own control.
         unsafe {
-            // A thumb that a shaking hand can take hold of.
             SendMessageW(h, TBM_SETTHUMBLENGTH, (46.0 * self.scale) as usize, 0);
             SendMessageW(h, TBM_SETRANGE, 1, (isize::from(Settings::MAX_LEVEL)) << 16);
             SendMessageW(h, TBM_SETPAGESIZE, 0, 2);
             SendMessageW(h, TBM_SETPOS, 1, isize::from(level));
         }
-        self.text(0, w.less, (24, y + 80, 280, 24), small);
-        self.make("STATIC", 0, w.more, SS_RIGHT, (336, y + 80, 280, 24), small);
+        self.button(MORE, w.more_calm, (466, y + 30, 150, 56));
     }
 }
 
@@ -324,7 +379,9 @@ pub fn rebuild() {
         small: font(px(16.0), false, language),
         made: vec![],
     };
-    let Some((config, on, result)) = with(|a| (a.config, a.on, a.ui.result.clone())) else { return };
+    let Some((config, on, has_key, result)) = with(|a| (a.config, a.on, a.has_key, a.ui.result.clone())) else {
+        return;
+    };
     let key = key_name(config.key).unwrap_or_default();
     // SAFETY: titles our own window.
     unsafe { SetWindowTextW(window, wide(w.title).as_ptr()) };
@@ -350,7 +407,8 @@ pub fn rebuild() {
                 // SAFETY: our own control.
                 unsafe { SendMessageW(h, BM_SETCHECK, usize::from(language == is), 0) };
             }
-            b.make("STATIC", KEY_LINE, &fill(w.key_is, &[&key]), WS_GROUP, (24, 530, 370, 52), body);
+            let line = if has_key { fill(w.key_is, &[&key]) } else { w.no_key.to_string() };
+            b.make("STATIC", KEY_LINE, &line, WS_GROUP, (24, 530, 370, 52), body);
             b.button(CHANGE_KEY, w.change_key, (404, 524, 212, 48));
             b.text(0, w.promise, (24, 586, 396, 48), small);
             b.button(QUIT, w.quit, (436, 584, 180, 48));
@@ -360,7 +418,8 @@ pub fn rebuild() {
             b.text(0, w.see_title, (40, 40, 560, 100), title);
             b.text(0, w.see_help, (40, 150, 560, 110), large);
             let first = b.button(START, w.start, (40, 540, 280, 64));
-            b.button(SKIP, w.skip, (440, 548, 160, 48));
+            // Once set up there is nothing to skip: going back must leave everything as it was.
+            b.button(SKIP, if config.set_up { w.back } else { w.skip }, (440, 548, 160, 48));
             first
         }
         Screen::Follow => {
@@ -371,12 +430,16 @@ pub fn rebuild() {
         }
         Screen::Thread => {
             b.text(0, w.thread_title, (24, 16, 592, 80), title);
-            let words = if result.shake.is_some() { w.thread_legend } else { w.steady };
+            let words = match result.shake.map(|s| s.beat_hz) {
+                Some(Some(_)) => w.thread_legend,
+                Some(None) => w.uneven,
+                None => w.steady,
+            };
             b.text(0, words, (24, 100, 592, 70), large);
             b.button(BACK, w.back, (24, 576, 140, 48));
-            if let Some(s) = result.shake {
+            if let Some(Shake { beat_hz: Some(hz), size_px }) = result.shake {
                 b.button(DETAILS, w.details, (180, 576, 200, 48));
-                let text = fill(w.details_text, &[&format!("{:.1}", s.beat_hz), &format!("{:.0}", s.size_px)]);
+                let text = fill(w.details_text, &[&format!("{hz:.1}"), &format!("{size_px:.0}")]);
                 b.make("STATIC", DETAILS_TEXT, &text, 0, (24, 536, 592, 28), body);
                 if let Some(&(_, h)) = b.made.last() {
                     // SAFETY: hidden until asked for.
@@ -391,7 +454,8 @@ pub fn rebuild() {
             let first = b.button(ONE, w.one, (70, 180, 160, 56));
             b.button(TWO, w.two, (340, 270, 160, 56));
             b.button(CROSS, w.cross, (568, 16, 48, 48));
-            b.slider(390, config.settings.level);
+            b.slider(382, config.settings.level);
+            b.button(TWICE, w.twice, (24, 500, 592, 56));
             b.button(BACK, w.back, (24, 576, 160, 48));
             b.button(NEXT, w.next, (436, 576, 180, 48));
             first
@@ -464,7 +528,7 @@ fn with_ui_key_first() -> bool {
 }
 
 fn apply(a: &mut App) {
-    a.hook.set_settings(a.config.filter());
+    a.hook.set_settings(a.filter());
     a.save();
 }
 
@@ -480,7 +544,7 @@ pub fn clicked(id: i32) {
             Screen::Main => unsafe {
                 PostMessageW(window, WM_CLOSE, 0, 0);
             },
-            Screen::Intro if !set_up => clicked(SKIP),
+            Screen::Intro => clicked(SKIP),
             _ => clicked(BACK),
         },
         TOGGLE => win::toggle(),
@@ -512,12 +576,20 @@ pub fn clicked(id: i32) {
         CHANGE_KEY => go(Screen::Key),
         QUIT => win::quit(window),
         START => follow(window),
+        SKIP if set_up => go(Screen::Main),
         SKIP => {
             with(|a| {
-                a.config.settings = Settings { hold_ms: a.config.settings.hold_ms, ..Settings::default() };
+                a.config.settings = Settings::default();
                 apply(a);
             });
             go(Screen::Try);
+        }
+        LESS | MORE => {
+            let level = with(|a| a.config.settings.level).unwrap_or(0);
+            let level = if id == MORE { (level + 1).min(Settings::MAX_LEVEL) } else { level.saturating_sub(1) };
+            // SAFETY: moves our own slider.
+            unsafe { SendMessageW(control(SLIDER), TBM_SETPOS, 1, isize::from(level)) };
+            slid(control(SLIDER));
         }
         NEXT => go(if screen == Screen::Thread { Screen::Try } else { Screen::Key }),
         BACK => go(match screen {
@@ -536,6 +608,14 @@ pub fn clicked(id: i32) {
             }
         }
         DONE => {
+            // A key that cannot be had is said at once, not named as if it worked.
+            let Some(key) = with(|a| a.config.key) else { return };
+            if key_name(key).is_none() || !win::take_key(window, key) {
+                if let Some(language) = with(|a| a.language()) {
+                    set_text(KEY_NOTE, words(language).key_taken);
+                }
+                return;
+            }
             // Asked for a key first, because another program had ours: setting up is still to come.
             if with_ui_key_first() {
                 go(Screen::Intro);
@@ -622,18 +702,9 @@ pub fn study(a: &mut App, reports: &[(u64, Point)], scale: f64) {
         })
         .collect();
     let shake = measure(&errors);
-    let settings = &mut a.config.settings;
-    match shake {
-        Some(s) => {
-            settings.beat_ms = 1000.0 / s.beat_hz;
-            settings.size_px = s.size_px;
-            settings.level = Settings::SUGGESTED_LEVEL;
-        }
-        // No steady beat: only the hold while clicking.
-        None => settings.level = 0,
-    }
+    a.config.settings = a.config.settings.suggested(shake);
     let hand = setup::every_tick(reports, FOLLOW_MS - LAP_MS, FOLLOW_MS);
-    let calmed = setup::calmed(&hand, a.config.filter());
+    let calmed = setup::calmed(&hand, a.filter());
     a.ui.result = Studied { hand, calmed, shake };
     apply(a);
 }

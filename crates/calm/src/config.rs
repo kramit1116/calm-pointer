@@ -13,6 +13,8 @@ pub enum Language {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Config {
     pub settings: Settings,
+    /// The hold after a click, if someone wrote one into the file. Otherwise the system's double-click time decides.
+    pub hold_ms: Option<u64>,
     /// The virtual key code that switches on and off. 0x13 is Pause.
     pub key: u32,
     /// `None` until chosen: then the language of Windows.
@@ -28,6 +30,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             settings: Settings::default(),
+            hold_ms: None,
             key: 0x13,
             language: None,
             sounds: true,
@@ -38,9 +41,14 @@ impl Default for Config {
 }
 
 impl Config {
-    /// The settings the filter is to use now.
-    pub fn filter(&self) -> Settings {
-        Settings { bounce_ms: if self.ignore_second { self.settings.bounce_ms } else { 0 }, ..self.settings }
+    /// The settings the filter is to use now. `double_ms` is the longest the system allows between the two presses of
+    /// a double click: the pointer stays that long, and a little more.
+    pub fn filter(&self, double_ms: u64) -> Settings {
+        Settings {
+            hold_ms: self.hold_ms.unwrap_or_else(|| (double_ms + 100).clamp(500, 5000)),
+            bounce_ms: if self.ignore_second { self.settings.bounce_ms } else { 0 },
+            ..self.settings
+        }
     }
 
     pub fn write(&self) -> String {
@@ -51,6 +59,7 @@ impl Config {
             Some(Language::English) => "en",
             Some(Language::Hindi) => "hi",
         };
+        let hold = self.hold_ms.map_or_else(|| "auto".to_string(), |ms| ms.to_string());
         // Writing into a String cannot fail.
         let _ = write!(
             text,
@@ -58,7 +67,7 @@ impl Config {
             s.beat_ms,
             s.size_px,
             s.level,
-            s.hold_ms,
+            hold,
             s.bounce_ms,
             self.key,
             language,
@@ -83,7 +92,7 @@ impl Config {
                 "beat_ms" => s.beat_ms = number.map_or(s.beat_ms, |v| v.clamp(70.0, 340.0)),
                 "size_px" => s.size_px = number.map_or(s.size_px, |v| v.min(60.0)),
                 "level" => s.level = number.map_or(s.level, |v| v.min(f64::from(Settings::MAX_LEVEL)) as u8),
-                "hold_ms" => s.hold_ms = number.map_or(s.hold_ms, |v| v.min(5000.0) as u64),
+                "hold_ms" => c.hold_ms = number.map(|v| v.min(5000.0) as u64),
                 "bounce_ms" => s.bounce_ms = number.map_or(s.bounce_ms, |v| v.min(500.0) as u64),
                 "key" => c.key = value.parse().ok().filter(|k| (1..=254).contains(k)).unwrap_or(c.key),
                 "language" => {
@@ -110,7 +119,8 @@ mod tests {
     #[test]
     fn what_is_written_is_read_back() {
         let c = Config {
-            settings: Settings { beat_ms: 142.9, size_px: 17.0, level: 8, hold_ms: 700, bounce_ms: 120 },
+            settings: Settings { beat_ms: 142.9, size_px: 17.0, level: 8, bounce_ms: 120, ..Settings::default() },
+            hold_ms: Some(700),
             key: 0x91,
             language: Some(Language::Hindi),
             sounds: false,
@@ -129,5 +139,14 @@ mod tests {
         assert_eq!(c.key, 0x13);
         assert!(c.sounds);
         assert_eq!(Config::read(""), Config::default());
+    }
+
+    #[test]
+    fn the_hold_outlasts_the_systems_double_click_unless_set_by_hand() {
+        let c = Config::default();
+        assert_eq!(c.filter(900).hold_ms, 1000);
+        assert_eq!(c.filter(200).hold_ms, 500);
+        assert_eq!(Config::read(&c.write()).hold_ms, None);
+        assert_eq!(Config::read("hold_ms = 650").filter(900).hold_ms, 650);
     }
 }

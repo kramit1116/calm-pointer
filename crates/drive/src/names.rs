@@ -20,8 +20,8 @@ fn pressed(kind: i32) -> Option<&'static str> {
     }
 }
 
-/// Toggle, slider, again, two tick boxes and sounds, two languages, key, close.
-const CONTROLS: usize = 10;
+/// Toggle, less, slider, more, again, two tick boxes and sounds, two languages, key, close.
+const CONTROLS: usize = 12;
 
 fn look(pid: i32) -> windows::core::Result<bool> {
     // SAFETY: plain calls into the accessibility service, on a thread that has started COM.
