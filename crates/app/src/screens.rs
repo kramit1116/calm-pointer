@@ -307,6 +307,8 @@ pub fn activated(active: bool) {
             let has_key = key_name(key).is_some() && win::take_key(window, key);
             with(|a| a.has_key = has_key);
         }
+        // "Without the calm" is for trying here. Nobody is left without it in another window.
+        Screen::Try if !active && with(|a| a.ui.without) == Some(true) => try_without(),
         // Someone was called away: what the pointer does now is not their hand following the dot.
         Screen::Follow if !active => {
             go(Screen::Intro);
