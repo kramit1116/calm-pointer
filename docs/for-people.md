@@ -11,7 +11,8 @@ Start `calm-pointer.exe`, follow the dot, press the three buttons, then use the 
 3. After a while, did you forget it was there?
 4. Did following the dot feel like a test?
 5. Did any word on the screen make you feel ill or small?
-6. Is the slider's knob easy to take hold of?
+6. Are "less calm" and "more calm" easy to press? And the slider's knob?
+7. If you double-click: after setup, does opening a file still work? Do you still get clicks you did not mean?
 
 ## Anyone with Windows
 
@@ -29,4 +30,6 @@ The words are in `crates/app/src/strings.rs`. Least sure:
 - "शांति चालू है।" / "कितनी शांति": "शांति" for the calm. It may sound like peace of mind rather than a steady pointer; "स्थिरता" is the other choice.
 - "कुंजी" for a key of the keyboard; many people simply say "बटन".
 - "बिंदु के पीछे चलें" for "follow the dot".
+- "आपका हाथ अपने ढंग से चलता है।" for "your hand moves in its own way" (said to someone whose shaking is uneven): it must not sound like a fault.
+- "अभी कोई कुंजी इसे चालू-बंद नहीं करती।" for "no key switches it on and off yet".
 - "धूसर रेखा" for "grey line"; "सलेटी" may be plainer.

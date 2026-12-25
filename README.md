@@ -13,9 +13,11 @@ It does not treat anything. **No person with tremor has tried it yet.**
 
 - Takes the shaking out of movement as you move, with little delay, and holds the pointer still when you rest.
 - Holds the pointer while you click, so a press does not slip off the button and both halves of a double click land on one spot.
-- Ignores a second click that comes too soon to be meant.
-- Is set up by doing: follow a dot for 20 seconds and it measures your shaking. After that there is one slider.
-- One key (Pause, or one you choose) switches it off and on. If the program stops for any reason, the mouse is an ordinary mouse at once.
+- Ignores a second click that comes too soon to be meant. How soon that is follows from your shaking's beat; if you double-click,
+  setup asks you to show it, so that your own double click is never eaten.
+- Is set up by doing: follow a dot for 20 seconds and it measures your shaking. After that there is one slider, with a large button
+  at each end.
+- One key (Pause, Scroll Lock or an F key, as you choose) switches it off and on. If the program stops for any reason, the mouse is an ordinary mouse at once.
 - No driver, no administrator, no installer, no account, no network. Under 1 MB. English and Hindi.
 
 ## Get it and run it
@@ -34,6 +36,11 @@ is never written down. To remove the program: untick "Start with Windows", close
 
 ## Limits
 
+- **Shaking with no steady beat can only be calmed in part**, and slow shaking least. In the model, at rest, it takes off about two thirds of
+  uneven shaking between 2 and 8 times a second when it is large (20 px), under half when it is smaller (8 px), and only about a quarter of
+  shaking slower than 3 times a second ([`results/calm.txt`](results/calm.txt), last table).
+- Against the very edge of the screen a large shake keeps the pointer a little way off it (about 16 px for a 20 px shake), as it does without
+  the program.
 - **Over windows run as administrator** (Task Manager, some installers) Windows does not show the mouse to other programs: the pointer shakes as before
   there. The same on the sign-in screen.
 - A game that hides or boxes in the pointer is left alone. Touch and pen are left alone.

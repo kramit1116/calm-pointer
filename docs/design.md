@@ -59,7 +59,9 @@ fewer attempts, and nine of eleven preferred it; dragging could feel harder. Can
 **Moving.** As above. When the hand stops sending, the pointer must still arrive: a timer finishes the movement, then stops. No timer runs while the mouse lies still.
 
 **Clicking.** At a press the pointer is held where it stands. It stays held through the release and for the time of a double click after it, so both clicks land on one spot. It is let go when the *calmed* hand has travelled further than a tremor could (a drag, or simply moving on), and goes on from where it stood: **it never jumps to catch up**.
-A second press of the same button sooner than a person can mean it (start at 80 ms; setup measures it) is ignored together with its release.
+A second press of the same button sooner than a person can mean it is ignored together with its release. The time is 80 ms, or a little over
+half a beat where setup found one (a finger that beats with the hand presses again after half a beat), at most 180 ms, and never longer than a double click the
+person showed on the "Now try" screen. The hold after a click lasts Windows' own double-click time and a little more.
 
 **Never a stuck button.** Whatever we swallow, we swallow in pairs. Switching off in the middle of a press lets the release through. We never invent a press or a release.
 
@@ -79,7 +81,8 @@ One window, large type, one thing at a time. Enter goes on, Esc goes back, nothi
 3. **"Now try."** Three buttons of ordinary size, the last one a small cross in a corner, with the calm on. Beside them one slider, *less calm / more calm*, already standing where we suggest. Move it and try again.
 4. **"Which key turns it on and off?"** Then done.
 
-If no steady beat is found: "Your pointer is quite steady. We can still hold it still while you click." and only that is switched on. Setup can be skipped: then 5 Hz and the middle of the slider, which the table suggests is safe.
+If the hand hardly strays from the dot: "Your pointer is quite steady. We can still hold it still while you click." and only that is switched on. If it
+strays but with no steady beat, it is **not** called steady: "Your hand moves in its own way", a usual beat of 5 a second, the measured size, and the slider at 8. Setup can be skipped: then 5 Hz and the middle of the slider, which the table suggests is safe.
 
 Whoever cannot follow the dot, or cannot see it, uses the slider alone: it is an ordinary control with a name and a spoken value ("calm 6 of 10").
 
@@ -87,7 +90,9 @@ Whoever cannot follow the dot, or cannot see it, uses the slider alone: it is an
 
 **The main window**: on or off, in words and as a big button; the slider; "Follow the dot again"; "Ignore accidental second clicks"; "Start with Windows"; language. That is all. Starting the program again opens this window, because **the icon in the tray is just the kind of small target this person cannot hit**. The tray is an extra.
 
-**As built.** The main window also has "Sounds for on and off" and "Close the program" (the tray is too small a target to be the only way out). On a screen too small for the window, it is drawn smaller. Milestone 5, the pull towards buttons, was not built: it was the first thing to cut, and nothing has yet shown that the rest wants it.
+**As built.** The main window also has "Sounds for on and off" and "Close the program" (the tray is too small a target to be the only way out). On a screen too small for the window, it is drawn smaller. The slider has a large "less calm" and "more calm" button at its ends, because Windows draws its knob small. Only Pause, Scroll Lock and
+the F keys can be the on/off key. Tried and not kept: letting our idea of the hand go past the screen's edge by the size of the shaking. The pointer then
+rests 3 px from the edge instead of 16 (20 px shake), but coming away from a corner takes up to 30 px more of the hand: it winds up. Milestone 5, the pull towards buttons, was not built: it was the first thing to cut, and nothing has yet shown that the rest wants it.
 
 ## Look and sound
 
