@@ -503,8 +503,9 @@ pub fn rebuild() {
             let line = if has_key { fill(w.key_is, &[&key]) } else { w.no_key.to_string() };
             b.make("STATIC", KEY_LINE, &line, WS_GROUP, (24, 530, 370, 40), small);
             b.button(CHANGE_KEY, w.change_key, (404, 522, 212, 48));
-            b.text(0, w.promise, (24, 576, 396, 62), small);
-            b.button(QUIT, w.quit, (436, 582, 180, 48));
+            // Room for a third line: at some scalings the English wraps once more than it does at 100%.
+            b.text(0, w.promise, (24, 572, 420, 68), small);
+            b.button(QUIT, w.quit, (456, 582, 160, 48));
             first
         }
         Screen::Intro => {
