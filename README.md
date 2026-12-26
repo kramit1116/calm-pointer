@@ -9,7 +9,7 @@ Calm Pointer sits between the mouse and the pointer. You move to a button, and t
 
 ![Two screens: "Now try", with a close-up where the hand's grey rings go round a still blue dot, and the main window](docs/screens.png)
 
-*The program itself, run under Wine on Linux with made-up shaking.*
+*The program itself, on GitHub's Windows test machine at 150% scaling, with made-up shaking.*
 
 It does not treat anything. **No person with tremor has tried it yet.**
 
@@ -71,10 +71,9 @@ Pointer at rest while the hand goes on shaking, 5 times a second, 20 pixels to e
 With no tremor at all the same button takes 1.8 s without the program and 1.9 s with it.
 
 On GitHub's Windows machine ([`results/windows.txt`](results/windows.txt)): a hand swinging 16 px left the pointer within 0 px; no processor time while the
-mouse rested; less than 1% of one core while moving; the hook took under 0.2 ms in all 60,429 calls; killed with a button held, the next movement was
-whole and the button came up. Windows' accessibility service was told a name for each of the main window's
-controls (nobody has yet listened to it with Narrator). That run was made before the newest screens ("Now try" close-up, the key
-lesson, the double-click question); those have been run under Wine only.
+mouse rested; less than 1% of one core while moving; the hook took under 0.2 ms in all but 2 of 60,523 calls (longest 0.8 ms); killed with a button held, the
+next movement was whole and the button came up. Windows' accessibility service was told a name for each of the main window's 12 controls
+(nobody has yet listened to it with Narrator).
 
 ## How it works
 

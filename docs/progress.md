@@ -12,6 +12,8 @@
   or later, update `results/windows.txt` and README's sentence about which screens ran there, replace `docs/screens.png` with the
   Windows pictures (`try` and `main` SHOTs), and look at every SHOT: `learn` is new.
 - Not yet checked: high contrast, the tray menu, the drawing of the threads over two seconds, the close-up's feel on real Windows, the window on a small screen at large scaling (arithmetic only).
+- Run 51876803684 (2026-12-26, `b408ee2`): every check green on real Windows, `learn` screen among the 16 pictures, all looked at;
+  nothing cut or overlapping. `results/windows.txt`, `docs/screens.png` and the README now come from it. Next: final.
 - Never tried by a person.
 - To run Windows programs in the session: `rustup target add x86_64-pc-windows-gnu; apt-get update; apt-get install -y gcc-mingw-w64-x86-64 wine64 wine xvfb`,
   then `crates/drive/wine.sh`. Wine must get a clean environment (`env -i`), or it aborts with "free(): invalid pointer". For screenshots: `CALM_SHOTS=Z:/dir`
