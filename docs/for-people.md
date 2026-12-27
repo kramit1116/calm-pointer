@@ -25,7 +25,7 @@ Start `calm-pointer.exe`, follow the dot, press the three buttons, then use the 
 5. Open Task Manager (it runs as administrator). Over its window the calm cannot work: is the change back and forth tolerable?
 6. Tick "Start with Windows", restart, and see that it is there.
 
-## Hindi, to be checked by the owner
+## Hindi, still to be checked
 
 The words are in `crates/app/src/strings.rs`. Least sure:
 
